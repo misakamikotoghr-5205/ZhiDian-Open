@@ -1,6 +1,6 @@
 <div align="center">
 
-# 指点 ZhiDian · v1.0.0
+# 指点 ZhiDian · v1.2
 
 **本地优先空间智能桌面工作台 · 七大严格 CSP 交互式工坊 · 离线 Qwen3.5 4B/9B · 跨平台无头 MCP**
 
@@ -21,17 +21,16 @@
 
 ---
 
-## 实机视觉实证与 v1.0.0 宣传片套件（1080p）
+## v1.2 发布视频（1080p）
 
-> 为保证 `git clone ZhiDian-Open` 保持轻量化（约 25 MiB），全部 5 支 v1.0.0 发布视频与 4 颗 GGUF LoRA 权重均直接托管于 **[GitHub Release `v1.0.0`](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v1.0.0)**（同时保留本地 `promo/` 复现路径）。
+可在 [GitHub Release v1.2](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v1.2) 下载 5 支发布视频、4 个 GGUF LoRA 适配器和 SHA-256 校验清单。
 
-| 视频资产 | 规格 | 核心看点 |
+| 视频 | 时长 | 内容 |
 | --- | --- | --- |
-| [**v1.0.0 中文全功能发布大片 (Remotion 4)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-launch-trailer-zh.mp4) (`promo/zhidian-v1-launch-trailer-zh.mp4`) | `76s · 1080p30 · Remotion 4` | 8 章节全功能大片：穿透遮挡操控与 24px 急停、F8 四模式智能整理、关文档 8 秒归档中枢、ONNX 抠图/4×超分/去水印实图对比、三大办公工坊 + `@1/@2` 纠错 + 6 大 Skills、`4B/9B` 量化断崖与 MCP / Hermes 生态 |
-| [**v1.0.0 英文国际版全功能大片 (Remotion 4)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-launch-trailer-en.mp4) (`promo/zhidian-v1-launch-trailer-en.mp4`) | `76s · 1080p30 · Remotion 4` | 面向 GitHub / X / Show HN / r/LocalLLaMA 的 76 秒 8 章节英文原版发布大片 |
-| [**Windows 11 真机实测全流程录屏**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-real-desktop-demo.mp4) (`promo/zhidian-v1-real-desktop-demo.mp4`) | `1080p30 · 真机实录` | 实机运行 Electron `45.3.1`、离线 `llama-server.exe` `Qwen3.5-4B` 视觉核对、`npm run demo`、无头 MCP 与 v1.0.0 基线 543 项单测录屏（最新加固后为 **561 passed, 0 failed, 2 skipped**）+ **148** 桌面 / **194** 项双轨黑盒 E2E |
-| [**15 秒社媒爆款切片（竖屏 ZH / 横屏 EN）**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-xhs-vertical-15s.mp4) (`promo/zhidian-v1-xhs-vertical-15s.mp4`) | `15s · 1080p30 · Remotion 4` | 小红书 / 即刻 / 视频号 `9:16` 竖屏高能切片 + [X / Reddit `16:9` 英文静音首图钩子](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-x-hook-15s.mp4) (`promo/zhidian-v1-x-hook-15s.mp4`) |
-| [**完整 7 幕 130 秒深度操作实录**](promo/zhidian-v06-operation-demo.mp4) | `130s · 1080p30 · 真实落盘` | 完整演示 7 大工坊全闭环并真实导出 `.pptx` / `.xlsx` / `.png` / 红线报告 / `SKILL.md`（由 `T4-SC-06` 黑盒 E2E 校验） |
+| [中文动画短片](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-launch-trailer-zh.mp4) · [英文版](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-launch-trailer-en.mp4) | 各 75.0 秒 | 五幕动画介绍 F8 光标、七个离线工坊和本地模型。 |
+| [Windows 11 真机实录](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-real-desktop-demo.mp4) | 110.8 秒 | 在桌面运行 Qwen3.5-4B，演示本地浏览器试玩和无头 MCP。 |
+| [英文横屏短片](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-x-hook-15s.mp4) · [中文竖屏短片](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-xhs-vertical-15s.mp4) | 各 15.0 秒 | 适用于横屏（16:9）和竖屏（9:16）播放。 |
+| [七幕工坊实录](promo/zhidian-v06-operation-demo.mp4) | 130.1 秒 | 在仓库内观看生成 PPTX、XLSX、PNG 和红线报告的完整流程。 |
 
 | 交互式 PPT 工坊 + 纯 Node OOXML 原生图表实盘预览 | `@1` Excel × `@2` Word 双窗核对与 AI 副光标指错 |
 | :---: | :---: |
@@ -195,7 +194,7 @@ flowchart LR
 ## 诚实边界与已知限制
 
 - **合成门禁 ≠ 真实桌面通用基准**：上述 `N = 64` 与 `N = 80` 成绩用于验证剪枝/量化/微调后的结构化 JSON 输出稳定性，**不是** OSWorld 或 ScreenSpot 公开榜单成绩；在复杂未见第三方软件中仍依赖单步确认与 `24px` 急停机制。
-- **融合单文件模型为本地自建槽位**：v1.0.0 公开 Release 与模型库托管的是 **4 颗已校验 SHA-256 的 GGUF LoRA 适配器**（`40.5 MiB` × 2 + `55.5 MiB` × 2，合计 `192.1 MiB`）；`2.00 GB` / `3.89 GB` 的 `IQ3_XS` 融合单文件模型标记为 `localOnly: true`，可通过 [`train/v06-colab/`](train/v06-colab/README.md) 自行复现构建。
+- **融合单文件模型为本地自建槽位**：v1.2 公开 Release 与模型库托管的是 **4 颗已校验 SHA-256 的 GGUF LoRA 适配器**（`40.5 MiB` × 2 + `55.5 MiB` × 2，合计 `192.1 MiB`）；`2.00 GB` / `3.89 GB` 的 `IQ3_XS` 融合单文件模型标记为 `localOnly: true`，可通过 [`train/v06-colab/`](train/v06-colab/README.md) 自行复现构建。
 - **跨平台能力分工**：窗口 Z-order 遮挡穿透、Shell COM 图标绑定与 UIA/SendInput Computer Use 为 **Windows 原生能力**；macOS 与 Linux 用户可直接使用 15 秒 `npm run demo` 浏览器工坊、跨平台无头 MCP 服务与纯 Python Hermes 插件。
 - **延迟受硬件制约**：`522 ms` / `748 ms` 为 NVIDIA L4 显卡实测值，纯 CPU 笔记本上的推理延迟会明显更长。
 
@@ -203,12 +202,11 @@ flowchart LR
 
 ## 本地测试与验证
 
-- **纯 Node 单元测试与安全回归（`npm test`）**：**`561 passed, 0 failed, 2 skipped`**（**561 项纯 Node 单元测试通过**，0 失败，2 项环境跳过：Linux 环境跳过 Windows PowerShell 解析与未装 LibreOffice 项；共 `563` 项 / `18` 个测试集 / `40` 个测试文件），Windows / Linux 原生直跑，无需下载 Electron。
-  - *注*：发布视频录制于 v1.0.0 基线 543 项单测版本；后续叠放图层自然语言操控与反人类 UX 加固新增 18 项回归单测，当前为 **561 passed, 0 failed, 2 skipped**。
+- 使用 `npm test` 运行 Node.js 单元测试与安全回归测试。
 - **双轨 4 层独立黑盒 E2E 验证框架**：**148 项桌面端黑盒 E2E**（`122` 基线 + `26` v1.0 / 反人类 UX 加固，`5/5` `--self-check` 防作弊 + 严格 CSP Chromium 门禁）+ **46 项平台交付黑盒 E2E** = **194 项双轨黑盒 E2E**（`10/10` 自检门禁）。
 
 ```bash
-# 1. 纯 Node 单元测试与安全回归（561 passed, 0 failed, 2 skipped；共 563 项）
+# 1. Node.js 单元测试与安全回归测试
 npm test
 
 # 2. 4 层独立黑盒 E2E 验证框架（148 项桌面端测试，5 道防作弊 + 严格 CSP Chromium 校验）
@@ -220,5 +218,5 @@ python3 -B test/e2e/opaque/run_all.py --list
 
 - 项目源码与指点 LoRA 适配器：**[Apache-2.0](LICENSE)** · 版权与第三方声明：**[`NOTICE`](NOTICE)**
 - 上游 Qwen3.5 基座许可声明：[`models/LICENSE-Qwen.txt`](models/LICENSE-Qwen.txt)
-- 版本发布与安装包说明：[`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md) · [`docs/releases/desktop-installers.md`](docs/releases/desktop-installers.md) · [`CHANGELOG.md`](CHANGELOG.md)
+- 版本发布与安装包说明：[`docs/releases/v1.2.md`](docs/releases/v1.2.md) · [`docs/releases/desktop-installers.md`](docs/releases/desktop-installers.md) · [`CHANGELOG.md`](CHANGELOG.md)
 - 贡献指南与安全响应：[`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)

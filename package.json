@@ -1,8 +1,8 @@
 {
   "name": "zhidian",
   "productName": "Zhidian",
-  "version": "1.0.0",
-  "description": "ZhiDian (指点) v1.0 — Local-first Windows 9B spatial vision & offline office workbench with 7 strict-CSP interactive studios (PPT Blueprint, AI Image, Formula Sheet, Redline Diff, Multi-Step Computer Use, Smart Organizer, Archive Memory) and cross-platform standalone MCP server.",
+  "version": "1.2.0",
+  "description": "ZhiDian (指点) v1.2 — Local-first Windows 9B spatial vision & offline office workbench with 7 strict-CSP interactive studios (PPT Blueprint, AI Image, Formula Sheet, Redline Diff, Multi-Step Computer Use, Smart Organizer, Archive Memory) and cross-platform standalone MCP server.",
   "keywords": [
     "mcp",
     "mcp-server",

@@ -1,6 +1,6 @@
 <div align="center">
 
-# ZhiDian (指点) v1.0.0
+# ZhiDian (指点) v1.2
 
 **Local-First Spatial Desktop AI Workbench · 7 Strict-CSP Studios · Offline Qwen3.5 4B/9B · Cross-Platform Headless MCP**
 
@@ -21,17 +21,16 @@ Not on Windows or don't want to download a multi-GB model first? All 7 studio en
 
 ---
 
-## Visual Proof & v1.0.0 Video Suite (1080p)
+## v1.2 launch videos (1080p)
 
-> To keep `git clone ZhiDian-Open` fast (~25 MiB), the 5 v1.0.0 launch videos and 4 GGUF LoRA weights are hosted directly on **[GitHub Release `v1.0.0`](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v1.0.0)** (and also reproducible locally under `promo/`).
+Download the five launch videos, four GGUF LoRA adapters, and SHA-256 checksum manifest from [GitHub Release v1.2](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v1.2).
 
-| Video Asset | Format | What It Shows |
+| Video | Duration | Contents |
 | --- | --- | --- |
-| [**v1.0 Launch Film (EN)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-launch-trailer-en.mp4) (`promo/zhidian-v1-launch-trailer-en.mp4`) | `76s · 1080p30 · Remotion 4` | Full 8-chapter English feature launch film: Z-order occluded CU & 24px kill-switch, F8 4-mode organizer, 8s auto-archive hub, ONNX cutout/4×/inpaint split-sliders, Office trio + `@1/@2` + 6 skills, `4B/9B IQ3_XS` cliff, MCP & Hermes |
-| [**v1.0 Launch Film (ZH)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-launch-trailer-zh.mp4) (`promo/zhidian-v1-launch-trailer-zh.mp4`) | `76s · 1080p30 · Remotion 4` | Full 8-chapter Chinese feature launch film for Bilibili / ModelScope / Juejin |
-| [**Real Windows 11 Live Test Video**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-real-desktop-demo.mp4) (`promo/zhidian-v1-real-desktop-demo.mp4`) | `1080p30 · Live Capture` | Genuine Win11 Electron `45.3.1`, offline `llama-server.exe` `Qwen3.5-4B` vision audit, `npm run demo`, headless MCP & baseline 543-test video capture (current post-hardening suite: **561 passed, 0 failed, 2 skipped**) + **148** desktop / **194** combined 4-tier opaque E2E |
-| [**15s Social Hooks (16:9 EN / 9:16 ZH)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-x-hook-15s.mp4) (`promo/zhidian-v1-x-hook-15s.mp4`) | `15s · 1080p30 · Remotion 4` | Muted-first X/Reddit horizontal hook + [9:16 vertical ZH hook](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-xhs-vertical-15s.mp4) (`promo/zhidian-v1-xhs-vertical-15s.mp4`) |
-| [**Full 7-Act Operation Walkthrough**](promo/zhidian-v06-operation-demo.mp4) | `130s · 1080p30 · Real Artifacts` | Uncut 7-act interactive studio workflow producing real `.pptx`, `.xlsx`, `.png`, HTML & `SKILL.md` (verified by `T4-SC-06` opaque E2E) |
+| [English animated film](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-launch-trailer-en.mp4) · [Chinese edition](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-launch-trailer-zh.mp4) | 75.0 s each | Five acts introduce the F8 cursor, the seven offline studios, and the local model. |
+| [Windows 11 desktop recording](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-real-desktop-demo.mp4) | 110.8 s | Qwen3.5-4B running locally, the browser playground, and the headless MCP server. |
+| [Horizontal English clip](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-x-hook-15s.mp4) · [Vertical Chinese clip](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2/zhidian-v1-xhs-vertical-15s.mp4) | 15.0 s each | Short editions for landscape (16:9) and portrait (9:16) playback. |
+| [Seven-act studio walkthrough](promo/zhidian-v06-operation-demo.mp4) | 130.1 s | A recording in the source repository shows the studios exporting PPTX, XLSX, PNG, and redline reports. |
 
 | Interactive PPT Studio + Real OOXML Native Chart Viewer | `@1` Excel × `@2` Word Dual-Cursor Mismatch Audit |
 | :---: | :---: |
@@ -195,7 +194,7 @@ Mounted directly on upstream `unsloth/Qwen3.5-4B-GGUF` and `unsloth/Qwen3.5-9B-G
 ## Honest Failure Boundaries & Limitations
 
 - **Synthetic regression gates ≠ real-world desktop benchmarks**: The `N = 64` and `N = 80` numbers verify structured JSON schema fidelity after pruning/quantization/LoRA training. They are **not** OSWorld or ScreenSpot scores, and complex unseen third-party UIs still require human confirmation (hence Step-Confirm default and the `24 px` kill-switch).
-- **Fused weights are reproducible local builds, not pre-hosted GGUFs**: Public Hubs & Release `v1.0.0` ship the **4 verified GGUF LoRA adapters** (`40.5 MiB` × 2 + `55.5 MiB` × 2 = `192.1 MiB` total) compatible with upstream public Qwen3.5 GGUFs. The `2.00 GB` / `3.89 GB` `IQ3_XS` fused single-file models are marked `localOnly: true` and built via [`train/v06-colab/`](train/v06-colab/README.md).
+- **Fused weights are reproducible local builds, not pre-hosted GGUFs**: Public Hubs & Release `v1.2` ship the **4 verified GGUF LoRA adapters** (`40.5 MiB` × 2 + `55.5 MiB` × 2 = `192.1 MiB` total) compatible with upstream public Qwen3.5 GGUFs. The `2.00 GB` / `3.89 GB` `IQ3_XS` fused single-file models are marked `localOnly: true` and built via [`train/v06-colab/`](train/v06-colab/README.md).
 - **Platform split**: Screen-layer occlusion (`EnumWindows` + `DWMWA_CLOAKED`), Shell COM desktop icon binding, and UIA/SendInput Computer Use are **Windows-native**. macOS and Linux users get the 15-second `npm run demo` studio playground, cross-platform headless MCP server, and pure-Python Hermes Agent plugin.
 - **CPU latency**: The `522 ms` / `748 ms` latencies above were measured on an NVIDIA L4 GPU; pure-CPU laptops run slower depending on core count and RAM bandwidth.
 
@@ -203,12 +202,11 @@ Mounted directly on upstream `unsloth/Qwen3.5-4B-GGUF` and `unsloth/Qwen3.5-9B-G
 
 ## Verification & Testing
 
-- **Pure-Node Unit & Security Suite (`npm test`)**: **561 passed, 0 failed, 2 skipped** (`563` total across `18` suites / `40` test files; 2 Linux environment skips: Windows PowerShell parser test & missing LibreOffice `soffice`) — runs natively on Windows & Linux without downloading Electron.
-  - *Video baseline note*: Pre-rendered launch videos were recorded at the baseline 543-test v1.0.0 build; post-audit hardening & stacked-layer NL control tests expanded the passing unit suite to **561 passed, 0 failed, 2 skipped**.
+- Run `npm test` to execute the Node.js unit and security regression tests.
 - **Dual-Track 4-Tier Opaque-Box E2E Harness**: **148 desktop app tests** (`122` baseline + `26` v1.0 / Anti-Human-UX hardening; `5/5` `--self-check` anti-cheat + strict-CSP Chromium gates) + **46 platform-deliverable tests** = **194 combined opaque-box E2E tests** (`10/10` self-check gates).
 
 ```bash
-# 1. Pure-Node unit & security test suite (561 passed, 0 failed, 2 skipped; 563 total)
+# 1. Node.js unit and security regression tests
 npm test
 
 # 2. 4-tier Opaque-Box E2E harness (148 desktop tests, 5-gate anti-cheat + strict-CSP Chromium check)
@@ -220,5 +218,5 @@ python3 -B test/e2e/opaque/run_all.py --list
 
 - Source code & ZhiDian LoRA adapters: **[Apache-2.0](LICENSE)** · Attribution & third-party notices: **[`NOTICE`](NOTICE)**
 - Upstream Qwen3.5 model attribution: [`models/LICENSE-Qwen.txt`](models/LICENSE-Qwen.txt)
-- Release notes & installers: [`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md) · [`docs/releases/desktop-installers.md`](docs/releases/desktop-installers.md) · [`CHANGELOG.md`](CHANGELOG.md)
+- Release notes & installers: [`docs/releases/v1.2.md`](docs/releases/v1.2.md) · [`docs/releases/desktop-installers.md`](docs/releases/desktop-installers.md) · [`CHANGELOG.md`](CHANGELOG.md)
 - Contributing & Security: [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)

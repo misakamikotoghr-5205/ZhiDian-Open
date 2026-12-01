@@ -75,7 +75,7 @@ async function acquire(file, info, urlOrUrls, { retries = 4, connectTimeout = 30
 }
 
 const ADAPTER_HF_REPO = 'misakamikotoghr-5205/ZhiDian-Qwen3.5-LoRA-GGUF';
-const ADAPTER_GH_RELEASE_BASE = 'https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0';
+const ADAPTER_GH_RELEASE_BASE = 'https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.2';
 
 function adapterUrls(filename, selectedSource) {
   const msOwner = (process.env.ZHIDIAN_MODELSCOPE_OWNER || '').trim() || 'misakamikotoghr-5205';
