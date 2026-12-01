@@ -171,9 +171,19 @@ try {
     await assertExited();
     assert.deepEqual(await evaluate('__zhidian.store.view().map(r=>r.handle)'),before);
   });
-  await check('right click over the question panel also cancels screenshot mode', async () => {
+  await check('right click inside the question panel preserves pointing mode, draft text, and native context menu', async () => {
     await begin();
-    await batch([['pointerdown',30,40,2,2]],"document.getElementById('q')");
+    await renderer("const q=document.getElementById('q');q.value='草稿内容';true");
+    await batch([['pointerdown',30,40,2,2],['mousedown',30,40,2,2]],"document.getElementById('q')");
+    const ctxDefaultPrevented = await renderer("(() => { const q=document.getElementById('q'); const ev=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}); q.dispatchEvent(ev); return ev.defaultPrevented; })()");
+    await delay(100);
+    const ui = await state();
+    assert.equal(ui.mode, 'pointing');
+    assert.equal(ui.askHidden, false);
+    assert.equal(await renderer("document.getElementById('q').value"), '草稿内容');
+    assert.equal(ctxDefaultPrevented, false, 'native Copy/Paste context menu stays enabled inside #q');
+    // Right-clicking outside .panel still cancels screenshot mode cleanly
+    await batch([['pointerdown',30,40,2,2]]);
     await assertExited();
     assert.equal(await evaluate('__zhidian.store.view().length'),0);
   });

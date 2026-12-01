@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>指点 ZhiDian v0.5 · Remotion 6页路演控制台</title>
+  <style>
+    :root {
+      --bg: #05070b;
+      --panel: #0c121d;
+      --line: rgba(226, 232, 240, 0.14);
+      --mint: #34f5c5;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --text: #f8fafc;
+      --soft: #cbd5e1;
+      --dim: #7c8ba1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      height: 44px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--line);
+      background: #080c14;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--soft);
+    }
+    .mono { font-family: "JetBrains Mono", Consolas, monospace; }
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 24px 8px;
+      min-height: 0;
+    }
+    video {
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+      background: #06080d;
+    }
+    .notes {
+      margin: 0 24px 10px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid rgba(52, 245, 197, 0.28);
+      font-size: 14px;
+      color: var(--soft);
+      line-height: 1.55;
+    }
+    .notes.hidden { display: none; }
+    .bar {
+      height: 58px;
+      padding: 0 24px;
+      border-top: 1px solid var(--line);
+      background: #080c14;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pills { display: flex; gap: 8px; overflow-x: auto; }
+    button {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    button:hover { border-color: var(--mint); color: var(--text); }
+    button.active {
+      background: rgba(52, 245, 197, 0.15);
+      border-color: var(--mint);
+      color: var(--mint);
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <strong style="color:var(--mint);">指点 ZhiDian</strong>
+      <span style="color:var(--dim);margin:0 8px;">|</span>
+      <span>Screen-Native Offline Desktop AI Workbench · Apache-2.0</span>
+    </div>
+    <div class="mono" style="color:var(--dim);">
+      REMOTION 6-SLIDE KEYNOTE CONSOLE · 1080P
+    </div>
+  </div>
+  <div class="stage">
+    <video id="deckVideo" src="../zhidian-hackathon-deck.mp4" playsinline muted></video>
+  </div>
+  <div id="notesBox" class="notes"></div>
+  <div class="bar">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button id="prevBtn" onclick="prevSlide()">← 上一页</button>
+      <button id="nextBtn" onclick="nextSlide()">下一页 →</button>
+      <button id="modeBtn" onclick="toggleCinema()">🎬 逐页翻页模式</button>
+    </div>
+    <div class="pills" id="pills"></div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button id="notesBtn" onclick="toggleNotes()">🗒️ 提词器</button>
+      <button id="fullBtn" onclick="goFull()">⛶ 全屏路演</button>
+    </div>
+  </div>
+  <script>
+    const SLIDE_SEC = 8;
+    const TITLES = [
+      '01 标题封面',
+      '02 痛点 & 双光标',
+      '03 三层确定性架构',
+      '04 编码工具链 & 壁垒',
+      '05 未来改进路线',
+      '06 政企落地 & 收官'
+    ];
+    const NOTES = [
+      '【第1页 · 20秒】大家好！今天展示开源离线桌面工作台《指点 ZhiDian》：按一下 F8，圈住桌面上的文件就能原地办完事，零公网上传、100% 离线可用。',
+      '【第2页 · 30秒】传统聊天框逼着办公族做 6 步跨窗口搬运工，涉密内网上传公有云更是直接违规。指点把它压缩为 3 秒两步原地闭环：F8 左键框选立办、右键跨窗口暂存 @1 @2，配合人机双光标——不抢物理鼠标，屏幕副光标直接飞向报表里超支 18.4% 的异常行！',
+      '【第3页 · 35秒】指点采用三层确定性架构：第一层 Windows Shell COM 几何命中 + 顶层 HWND Z-Order 遮挡裁剪，100% 拿真路径且零误抓后台被挡文件；第二层确定性 Office/PDF 引擎输出原生可编辑母版 PPTX 与规范公文 DOCX；第三层 Qwen3.5 双档本地推理 + 轻量 GGUF LoRA，并通过标准 MCP Server 对外赋能。',
+      '【第4页 · 30秒】工程体系聚焦三大核心方向：极简交互与双光标微动效、HWND Z-Order 几何求交与防竞态状态机、以及自动化渲染版面审查与评测闭环。全仓自动化单元测试、排版不变量与桌面 E2E 全绿。',
+      '【第5页 · 35秒】核心演进方向是从“桌面文件感知”跃升至“截图自动识别底层运行的进程并直接操控”：框选任意屏幕窗口截图，毫秒级通过 HWND 与 PID 反查背后进程并直连 UIA/COM 原生接口执行，拒绝脆弱的模拟点击。',
+      '【第6页 · 25秒】服务隔离内网公文汇编、财务法务零幻觉跨表核查与弱网多语种资料处理。GitHub ZhiDian-Open 开源仓库与开源模型库均已就绪。指你所见，点即成事——谢谢大家！'
+    ];
+    const video = document.getElementById('deckVideo');
+    const notesBox = document.getElementById('notesBox');
+    const pills = document.getElementById('pills');
+    const modeBtn = document.getElementById('modeBtn');
+    let idx = 0;
+    let cinema = false;
+
+    TITLES.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.textContent = t;
+      b.onclick = () => goTo(i);
+      pills.appendChild(b);
+    });
+
+    function syncUI() {
+      [...pills.children].forEach((b, i) => b.classList.toggle('active', i === idx));
+      notesBox.textContent = NOTES[idx] || '';
+    }
+
+    function goTo(i) {
+      idx = Math.max(0, Math.min(TITLES.length - 1, i));
+      video.currentTime = idx * SLIDE_SEC;
+      video.play();
+      syncUI();
+    }
+
+    video.addEventListener('timeupdate', () => {
+      if (cinema) {
+        const cur = Math.min(TITLES.length - 1, Math.floor(video.currentTime / SLIDE_SEC));
+        if (cur !== idx) { idx = cur; syncUI(); }
+        return;
+      }
+      const stopAt = idx * SLIDE_SEC + 7.2;
+      if (video.currentTime >= stopAt) {
+        video.pause();
+        video.currentTime = stopAt;
+      }
+    });
+
+    function nextSlide() { goTo(idx + 1); }
+    function prevSlide() { goTo(idx - 1); }
+    function toggleCinema() {
+      cinema = !cinema;
+      modeBtn.textContent = cinema ? '▶️ 自动连播中 (48s)' : '🎬 逐页翻页模式';
+      if (cinema) video.play();
+    }
+    function toggleNotes() { notesBox.classList.toggle('hidden'); }
+    function goFull() { document.documentElement.requestFullscreen?.(); }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+      if (e.key === 'f' || e.key === 'F') goFull();
+      if (e.key === 'n' || e.key === 'N') toggleNotes();
+    });
+
+    goTo(0);
+  </script>
+</body>
+</html>

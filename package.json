@@ -1,8 +1,28 @@
 {
   "name": "zhidian",
   "productName": "Zhidian",
-  "version": "0.5.0",
-  "description": "指点：离线办公助手，框选桌面文件，按模板处理文档、演示和表格。",
+  "version": "1.0.0",
+  "description": "ZhiDian (指点) v1.0 — Local-first Windows 9B spatial vision & offline office workbench with 7 strict-CSP interactive studios (PPT Blueprint, AI Image, Formula Sheet, Redline Diff, Multi-Step Computer Use, Smart Organizer, Archive Memory) and cross-platform standalone MCP server.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "local-llm",
+    "vision-language-model",
+    "computer-use",
+    "offline-ai",
+    "office-automation",
+    "pptx",
+    "xlsx",
+    "redline-diff",
+    "electron",
+    "hermes-agent",
+    "qwen"
+  ],
+  "homepage": "https://github.com/misakamikotoghr-5205/ZhiDian-Open#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/misakamikotoghr-5205/ZhiDian-Open.git"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "main": "src/main/main.js",
@@ -14,19 +34,18 @@
     "start": "electron .",
     "setup": "electron . --setup",
     "rehearse": "electron . --rehearse",
+    "demo": "node bin/zhidian-playground.mjs",
     "test": "node --test \"test/*.test.js\"",
     "selftest": "electron . --selftest",
     "e2e": "node test/e2e/run.mjs",
-    "package": "electron-packager . Zhidian --out dist --overwrite --no-asar --extend-info build/macos-info.plist --ignore=\"^/(test|docs|dist|train|promo|build|hackathon|studio|huggingface|scripts|\\.github)\"",
+    "package": "electron-packager . Zhidian --out dist --overwrite --no-asar --extend-info build/macos-info.plist --ignore=\"^/(test|docs|dist|train|promo|build|hackathon|\\.github|launch-kit|hermes-zhidian-workbench|ZhiDian-v1-meta|HANDOFF_RELEASE_GUIDE\\.md)\"",
+    "package:desktop": "node build/package-desktop.mjs",
     "bundle": "node build/bundle-local.mjs",
-    "release:v05": "node build/package-release.mjs"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/misakamikotoghr-5205/ZhiDian-Open.git"
+    "release:v1": "node build/package-release.mjs",
+    "release:v06": "node build/package-release.mjs"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

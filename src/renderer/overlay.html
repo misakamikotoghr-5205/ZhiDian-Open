@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <title>指点</title>
 <link rel="stylesheet" href="overlay.css">
+<link rel="stylesheet" href="studios.css">
 </head>
 <body class="idle">
   <img id="frame" alt="" draggable="false">
@@ -22,11 +23,23 @@
   <section id="ask" class="panel" hidden>
     <header id="askhead" class="assistant-head">
       <span class="appmark" aria-hidden="true">↗</span>
-      <div class="assistant-title"><b>指点</b><span id="compactmode">框住文件，就能处理</span></div>
+      <div class="assistant-title"><b>指点 v1.0</b><span id="compactmode">识图层进程 · 整理文件 · AI 修图</span></div>
       <span class="grow"></span>
+      <button id="modelhud" class="model-hud-pill" type="button" title="切换已安装的本地模型" hidden></button>
+      <button id="studioback" class="ghost studio-back" type="button" hidden>← 返回</button>
       <button id="askclose" class="ghost" type="button" title="退出指向（Esc）" aria-label="退出指向">✕</button>
     </header>
-    <p id="selectionhint">拖动框住桌面或文件夹里的文件图标</p>
+    <div id="modelpop" class="model-pop" hidden></div>
+    <p id="selectionhint">拖动框住桌面文件图标，或框选任意窗口区域自动识别进程图层</p>
+    <div id="layercard" class="v06-card" hidden></div>
+    <div id="cupreview" class="v06-card cu-card" hidden></div>
+    <div id="pptstudio" class="studio-panel" hidden></div>
+    <div id="imgstudio" class="studio-panel" hidden></div>
+    <div id="sheetstudio" class="studio-panel" hidden></div>
+    <div id="diffstudio" class="studio-panel" hidden></div>
+    <div id="cuplan" class="studio-panel" hidden></div>
+    <div id="orgcard" class="v06-card org-card studio-panel" hidden></div>
+    <div id="archivememory" class="studio-panel" hidden></div>
     <div id="contextcard" hidden></div>
     <div id="sendlist"></div>
     <div class="section-label"><span id="quicklabel">从这里开始</span><span id="quicknote">也可以直接输入你的需求</span></div>
@@ -34,29 +47,19 @@
     <div id="contextactions" hidden></div>
     <div class="composer">
       <label class="sr-only" for="q">输入你的需求</label>
-      <textarea id="q" rows="1" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="例如：合并成 PDF"></textarea>
-      <div id="voicepanel" data-state="idle" hidden>
-        <div class="voice-visual" aria-hidden="true">
-          <span class="voice-aura"></span><span class="voice-ring"></span>
-          <div class="voice-orb"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11v1a6.5 6.5 0 0 0 13 0v-1M12 18.5V22M8.5 22h7"/></svg><span class="voice-check">✓</span></div>
-        </div>
-        <div class="voice-body"><div class="voice-heading"><b id="voice-status" role="status" aria-live="polite">准备语音输入</b><span id="voice-time"></span></div>
-          <div id="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div id="voice-detail"></div>
-          <div class="voice-actions"><button id="voice-stop" type="button" hidden>结束并转写</button><button id="voice-settings" type="button" hidden>语音设置</button></div>
-        </div>
-        <button id="voice-cancel" class="ghost" type="button" title="取消语音输入（Esc）" aria-label="取消语音输入">✕</button>
-      </div>
+      <textarea id="q" rows="1" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="例如：整理这些文件 / 点击保存按钮 / 抠图去背景"></textarea>
       <div class="composer-foot"><span id="inputhint">Enter 发送 · Shift+Enter 换行</span><div class="composer-actions">
-        <button id="qmic" type="button" title="语音输入：单击开始，或按住说话" aria-label="开始语音输入" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11v1a6.5 6.5 0 0 0 13 0v-1M12 18.5V22M8.5 22h7"/></svg><span class="mic-stop" aria-hidden="true"></span></button>
+        <button id="qmatchclip" class="ghost small-btn" type="button" title="截取后台全屏比对剪贴板小图，自动识别所属进程">识剪贴板进程</button>
         <button id="qsend" type="button" title="发送（Enter）">发送 <span aria-hidden="true">↑</span></button>
       </div></div>
     </div>
-    <div class="compact-options"><label><input type="checkbox" id="quickvoice">语音输入</label><details id="quickadvanced"><summary>高级设置</summary><div class="advanced-popover">
+    <div class="compact-options">
+      <button id="activefilepill" type="button" class="active-file-pill" hidden></button>
+      <details id="quickadvanced"><summary>高级设置</summary><div class="advanced-popover">
       <button id="asksettings" class="ghost" type="button">打开完整设置</button>
       <div id="inputmodes" class="mode-tabs" role="tablist" aria-label="处理对象">
-        <button type="button" id="contextmode" role="tab" aria-selected="false" data-input-mode="context">文件操作</button>
-        <button type="button" id="screenmode" role="tab" aria-selected="true" data-input-mode="screen">截图问答</button>
+        <button type="button" id="contextmode" role="tab" aria-selected="false" data-input-mode="context">文件 / 整理</button>
+        <button type="button" id="screenmode" role="tab" aria-selected="true" data-input-mode="screen">视觉 / 进程操控</button>
       </div>
     <div id="asktools">
       <button type="button" class="tool" data-qact="copy" title="复制框选截图并回到原窗口 (Ctrl+C)">复制截图</button>
@@ -108,6 +111,8 @@
   <button id="actpill" class="panel" hidden type="button" title="指点：对选中的内容执行操作">
     <svg viewBox="0 0 28 28" width="15" height="15" aria-hidden="true"><path d="M4 3 L24 11.5 L15.5 14.8 L12.2 23.5 Z"/></svg>
   </button>
+
+  <section id="archivebar" class="panel archive-bar" hidden></section>
 
   <nav id="dock" class="panel" hidden>
     <span class="brand" title="指点"><svg viewBox="0 0 28 28" width="16" height="16"><path d="M4 3 L24 11.5 L15.5 14.8 L12.2 23.5 Z"/></svg></span>

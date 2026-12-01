@@ -1,105 +1,113 @@
-# 实测数据
+# ZhiDian v1.0.0 — Reproducible Benchmarks & Evaluation Boundaries
 
-这里只放实际跑出来的数字，每一项都注明在哪台机器、用什么方式测的。样本量小的地方直接写明，不把它当成基准。
+> **Methodology & Honesty Notice:** Every figure in this document is sourced directly from checked-in JSON artifacts under [`models/v06-adapters.json`](../models/v06-adapters.json) and [`train/v06-colab/results/`](../train/v06-colab/results/). Small-sample synthetic gates (`N = 64` and `N = 80`) are explicitly labeled as **internal structured-output regression gates** — they verify JSON schema adherence and synthetic routing fidelity after pruning, LoRA fine-tuning, and quantization, and **must not** be interpreted as OSWorld, ScreenSpot, or open-world GUI automation benchmarks.
 
-测试机器都是 GitHub Actions 的免费托管机器：Windows 和 Linux 是 4 核纯 CPU 的虚拟机，和一台普通笔记本相当；macOS 是 3 核的 Apple Silicon 虚拟机，它的 GPU（Metal）速度每次运行差别很大，所以 macOS 的耗时只作参考。真实笔记本上的数字要自己测：`npx electron . --selftest --real` 会打印同样格式的报告。
+---
 
-## 1. 结论先说
+## 1. Executive Summary (v1.0.0 Dual-Tier 4B & 9B Suite)
 
-| | 原版 0.8B，快速定位 | 原版 0.8B，精确定位 | 0.8B + 指针适配器（LoRA） |
-|---|---|---|---|
-| 怎么得到位置 | 回答后在同一段对话里追问 | 回答后把截图放大，单独再问一次 | 回答的同时输出，**一趟完成** |
-| 8 题里指对几题 | **0**（三个系统、每次都是） | 4–6 | 4–5 |
-| 每题耗时（Windows / Linux，4 核 CPU） | 7–10 秒 / 8–10 秒 | 21–26 秒 / 17–32 秒 | **7.1 秒 / 6.6 秒** |
+ZhiDian v1.0.0 retires the legacy v0.4/v0.5 `Qwen3.5-0.8B` weights and introduces a dual-tier **4B Basic + 9B Advanced** local inference stack verified against `llama.cpp b12110`:
 
-一句话：**适配器让小模型用一趟推理做到了原来要两趟、三倍时间才能做到的事**；它没有让模型在这张测试页上指得比"精确定位"更准。
+| Model / Artifact | Status in Public Distribution | Footprint (Model + `mmproj`) | Size vs Unpruned Q4_K_M + F16 + 2 LoRAs | Synthetic Gate (`N`) | Overall Exact | Valid JSON | Avg Latency (CUDA L4) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| `Qwen3.5-4B` + 4B CU LoRA (`zhidian-v06-computer-use-lora.gguf`) | **Base on HF/MS + LoRA published** | 2.74 GB + 0.67 GB + 40.5 MiB | Baseline (3.50 GB w/ 2 LoRAs) | 80 (CU) | **100.0%** (base 46.25%) | 100.0% | — |
+| `Qwen3.5-9B` + 9B CU LoRA (`zhidian-v06-9b-computer-use-lora.gguf`) | **Base on HF/MS + LoRA published** | 5.68 GB + 0.92 GB + 55.5 MiB | Baseline (6.72 GB w/ 2 LoRAs) | 80 (CU) | **100.0%** (base 46.25%) | 100.0% | — |
+| `qwen3.5-4b-pruned` (`Q4_K_M`, 28L, 131K vocab) | Local build slot (`localOnly: true`) | 2.18 GB + 0.67 GB = **2.85 GB** | -18.4% params (-16.44% raw) | Smoke test | Pass (`llama.cpp b12110`) | — | — |
+| `qwen3.5-9b-pruned` (`Q4_K_M`, 28L, 131K vocab) | Local build slot (`localOnly: true`) | 4.42 GB + 0.92 GB = **5.34 GB** | -20.5% disk (-19.40% params) | Smoke test | Pass (`llama.cpp b12110`) | — | — |
+| **`qwen3.5-4b-fused` (`IQ3_XS` + `Q8_0 mmproj`)** | Local build slot (`localOnly: true`) | 1.63 GB + 0.37 GB = **2.00 GB** | **-42.9%** (zero external LoRA) | 64 (40 FO + 24 CU) | **100.00%** | 100.0% | 522.4 ms |
+| **`qwen3.5-9b-fused` (`IQ3_XS` + `Q8_0 mmproj`)** | Local build slot (`localOnly: true`) | 3.26 GB + 0.62 GB = **3.89 GB** | **-42.1%** (zero external LoRA) | 64 (40 FO + 24 CU) | **98.44%** | 100.0% | 748.6 ms |
 
-"指对"的标准：AI 给出的点落在问题所问的那个界面元素的范围内（外扩 6 像素）。
+---
 
-应用的选择：有适配器文件就用一趟模式；没有就用精确定位。快速定位保留为一个选项（`settings.json` 里 `local.locate: "fast"`），但它在原版模型上不可用。
+## 2. The Impressive Finding: Structural Pruning + `imatrix` Quantization Cliff (`IQ2_S → IQ4_XS`)
 
-## 2. 原版模型：定位方式的对比
+To find the smallest functional single-file footprint without external LoRAs, [`train/v06-colab/fuse_and_quantize.py`](../train/v06-colab/fuse_and_quantize.py) runs a 4-stage pipeline:
+1. **Structural Pruning**: Byte-level BPE Chinese-priority vocabulary slimming (`248,320 → 131,072` tokens, preserving BPE merge closure and all 33 special tokens) + hybrid-attention (`full_attention_interval=4`) 4-layer group removal (`32 → 28` layers).
+   - **4B**: Drops layers `[24, 25, 26, 27]` (`4,539,265,536 → 3,792,854,464` params, **-16.44%**).
+   - **9B**: Drops layers `[12, 13, 14, 15]` (`9,409,813,744 → 7,584,372,912` params, **-19.40%**).
+2. **Joint Recovery & Native Fusion**: Rank-16 BF16 joint LoRA recovery on `1,000` synthetic samples (`400` Computer-Use + `600` File-Ops), followed by `merge_and_unload()` so zero external LoRA files are needed at runtime.
+3. **Importance-Matrix (`llama-imatrix`) Sweeps**: Quantize fused weights across `IQ2_S → IQ2_M → IQ3_XS → IQ3_M → IQ4_XS` with `Q8_0` vision projector (`mmproj`).
+4. **Live `llama-server` (`b12110`) Gate**: Every candidate is booted and scored on `N = 64` held-out synthetic prompts (`40` File-Ops + `24` Computer-Use). **Gate thresholds**: `Valid JSON ≥ 95.0%`, `File-Ops Exact ≥ 90.0%`, `Computer-Use Exact ≥ 85.0%`.
 
-**怎么测的**：应用自己执行 `--setup` 装好运行时和默认模型，再用 `--selftest --real` 启动本地模型，对同一个测试页面（[`test/e2e/stage.html`](../test/e2e/stage.html)）问 8 个问题，每种配置各问一遍。配置：Qwen3.5-0.8B，Q4_K_M 量化，llama.cpp b12110，上下文 4096，没有适配器。
+### 2.1 4B Fused Quantization Cliff (`train/v06-colab/results/fused-quant-benchmark-4b.json`)
 
-来源：CI 第 9 次运行（2026-11-13）。每格是"答对题数 / 指对题数，首字耗时，每题总耗时（中位数）"。
+| Quant | Model Size | + `mmproj-Q8_0` (`0.37 GB`) | Valid JSON (64) | File-Ops Exact (40) | Computer-Use Exact (24) | Overall Exact (64) | Avg Latency (L4) | Gate Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `IQ2_S` | 1.29 GB | 1.65 GB | 93.75% | 85.00% | **54.17%** | 73.44% | 488.7 ms | **FAIL** (severe CU cliff) |
+| `IQ2_M` | 1.37 GB | 1.73 GB | 100.00% | 100.00% | **75.00%** | 90.62% | 499.9 ms | **FAIL** (CU < 85%) |
+| **`IQ3_XS`** | **1.63 GB** | **2.00 GB** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **522.4 ms** | **PASS (Selected Winner)** |
+| `IQ3_M` | 1.71 GB | 2.07 GB | 100.00% | 100.00% | 95.83% | 98.44% | 530.5 ms | PASS |
+| `IQ4_XS` | 2.01 GB | 2.38 GB | 100.00% | 100.00% | 100.00% | 100.00% | 558.1 ms | PASS |
 
-| 配置 | Windows x64（4 核，纯 CPU） | Ubuntu x64（4 核，纯 CPU） |
-|---|---|---|
-| 精确定位，放大到 52 万像素（**默认**，同一配置跑了两遍） | 7 / 6，3.2 秒，21.1 秒<br>7 / 4，3.2 秒，26.4 秒 | 8 / 5，6.1 秒，31.7 秒<br>5 / 6，6.1 秒，30.9 秒 |
-| 精确定位，放大到 26 万像素 | 7 / 2，3.2 秒，13.4 秒 | 7 / 2，6.1 秒，19.1 秒 |
-| 精确定位，放大到 13 万像素 | 6 / 3，3.1 秒，8.4 秒 | 5 / 2，6.1 秒，15.1 秒 |
-| 快速定位（同一对话里追问） | 6 / **0**，3.2 秒，6.6 秒 | 5 / **0**，6.0 秒，10.0 秒 |
+### 2.2 9B Fused Quantization Cliff (`train/v06-colab/results/fused-quant-benchmark-9b.json`)
 
-macOS（Metal 虚拟机）只跑了默认配置：8 / 6，首字 5.2 秒，每题 33.8 秒。
+| Quant | Model Size | + `mmproj-Q8_0` (`0.62 GB`) | Valid JSON (64) | File-Ops Exact (40) | Computer-Use Exact (24) | Overall Exact (64) | Avg Latency (L4) | Gate Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `IQ2_M` | 2.76 GB | 3.38 GB | 100.00% | 92.50% | **83.33%** | 89.06% | 697.5 ms | **FAIL** (CU < 85%) |
+| **`IQ3_XS`** | **3.26 GB** | **3.89 GB** | **100.00%** | **100.00%** | **95.83%** | **98.44%** | **748.6 ms** | **PASS (Selected Winner)** |
+| `IQ3_M` | 3.41 GB | 4.04 GB | 100.00% | 100.00% | 100.00% | 100.00% | 769.7 ms | PASS |
+| `IQ4_XS` | 4.07 GB | 4.69 GB | 100.00% | 100.00% | 100.00% | 100.00% | 817.3 ms | PASS |
 
-读法：
+**Takeaway:** Across both 4B and 9B pruned/fused Qwen3.5 models, **2-bit quants (`IQ2_S` / `IQ2_M`) break structured Computer-Use coordinate & action selection** while File-Ops stays relatively resilient. **`IQ3_XS` is the exact Pareto knee** for both tiers, recovering `95.8%–100.0%` gate accuracy at `~42%` smaller total disk footprint than unpruned `Q4_K_M + F16 mmproj + 2 LoRAs`.
 
-- **首字 3–6 秒**，回答本身 4–7 秒就出完；剩下的时间全花在定位上。所以用户先看到回答，AI 光标晚十几秒才飞过去。
-- **放大得越小越快，但越不准**。52 万像素是这个模型能指准的下限附近。
-- **同一配置跑两遍，结果差 1–2 题**。8 道题的样本只能看出"0 和 5 的差别"，看不出"5 和 6 的差别"。
-- 更早的一次运行（CI 第 8 次）试过让运行时把小截图放大到至少 256 / 512 / 1024 个图像 token 再做快速定位：8 题里分别指对 0、0–1、1–2 题，首字却慢到 4–52 秒。问题不在分辨率，而在这个小模型不会在多轮对话里回头定位。
+---
 
-内存（`llama-server` 进程的常驻内存，问完 8 题之后）：Windows 1.1–1.9 GB，Linux 1.5–2.0 GB，macOS 2.3 GB（Metal 把显存也算在统一内存里）。加载后空闲时约 1.04 GB。
+## 3. Published Standalone GGUF LoRA Adapters (`models/v06-adapters.json`)
 
-## 3. 指针适配器（LoRA）
+For users running standard upstream `unsloth/Qwen3.5-4B-GGUF` or `unsloth/Qwen3.5-9B-GGUF` without rebuilding fused models, ZhiDian ships 4 standalone Rank-16 GGUF LoRA adapters (verified in `train/v06-colab/results/*-eval-report.json`):
 
-### 3.1 训练后的离线评测（全精度模型，GPU）
+| Adapter File | Base Model | Training Hardware & Mode | Steps | Eval (`N`) | Base Exact | LoRA Exact | Delta | Valid JSON | Size | SHA-256 (prefix) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `zhidian-v06-computer-use-lora.gguf` | `Qwen/Qwen3.5-4B` | NVIDIA L4 (BF16) | 400 | 80 | 46.25% | **100.00%** | **+53.75 pp** | 100.0% | 40.5 MiB | `97cab8e99bd7...` |
+| `zhidian-v06-file-ops-lora.gguf` | `Qwen/Qwen3.5-4B` | NVIDIA L4 (BF16) | 600 | 80 | 93.75% | **98.75%** | +5.00 pp | 100.0% | 40.5 MiB | `1b4f32776666...` |
+| `zhidian-v06-9b-computer-use-lora.gguf` | `Qwen/Qwen3.5-9B` | NVIDIA A100-40GB (BF16) | 400 | 80 | 46.25% | **100.00%** | **+53.75 pp** | 100.0% | 55.5 MiB | `06d1e00391d0...` |
+| `zhidian-v06-9b-file-ops-lora.gguf` | `Qwen/Qwen3.5-9B` | NVIDIA L4 (4-bit QLoRA) | 600 | 80 | 100.00% | **100.00%** | +0.00 pp* | 100.0% | 55.5 MiB | `ad1b9519d13a...` |
 
-来源：[`train/results/eval.json`](../train/results/eval.json)。每个划分 120 条，都是训练时没见过的样本；"未见类型"连界面的种类（菜单、文件列表、工具栏）都没在训练里出现过。两列用的是同一个"一趟输出回答和坐标"的提示词。
+\* `Qwen/Qwen3.5-9B` base already hits `100.0%` on the 80-item synthetic File-Ops gate; the 9B File-Ops LoRA is retained for deterministic format locking rather than accuracy gain.
 
-| | 原版 0.8B | 加适配器 |
-|---|---|---|
-| **未见类型**：点落在正确元素内 | 10.0% | **72.5%** |
-| 　其中 菜单 / 文件列表 / 工具栏 | 41.7% / 0% / 11.1% | 91.7% / 69.2% / 61.1% |
-| 未见类型：回答里说出了正确的那一项 | 35.8% | 93.3% |
-| **验证集**（见过的类型）：点落在正确元素内 | 5.0% | **94.2%** |
-| 　其中 对话框 / 价格 / 表格 / 设置 / 代码 / 表单 | 3.7% / 0% / 0% / 0% / 15.4% / 16.7% | 88.9% / 100% / 85.7% / 100% / 100% / 100% |
-| 回答里带了坐标 | 55–78% | 100% |
+---
 
-原版模型被要求"一趟同时回答并给坐标"时，要么不给坐标，要么给一个固定的猜测值（多次出现 `[300, 150]`），所以它的命中率接近于零。这不代表原版模型不会定位（第 2 节的精确定位能指对一半以上），只说明它做不到一趟完成。
+## 4. Hardware, Memory & Runtime Catalog (`src/main/local/catalog.js`)
 
-这些数字的边界：数据全部是程序合成的界面，回答是模板句。72.5% 说明换一种没见过的界面版式它大体还行，不说明它在任意真实应用上都有这个水平。
+All remote downloads are pinned to exact commit SHAs and SHA-256 digests (`llama.cpp b12110`, CPU & Vulkan backends on Windows/Linux, Metal on Apple Silicon):
 
-### 3.2 在应用里的实测（量化模型，纯 CPU）
+| Model Slot (`id`) | Tier | Estimated RAM / VRAM | Context Budget | Distribution | Notes |
+| --- | --- | --- | ---: | --- | --- |
+| `qwen3.5-4b` | Basic (Default) | ~4.5 GB | 4,096 | Public HF / `hf-mirror` / ModelScope | Default bundled tier; mounts 4B CU & File-Ops LoRAs |
+| `qwen3.5-4b-fused` | Basic (Minimal) | ~2.1 GB | 4,096 | Local Colab build (`localOnly: true`) | 2.00 GB total (`IQ3_XS` + `Q8_0 mmproj`), zero external LoRA |
+| `qwen2.5-vl-3b` | Basic (Light VLM) | ~3.1 GB | 4,096 | Public HF (`ggml-org`) | Recommended for 8 GB RAM laptops |
+| `qwen3.5-9b` | Advanced | ~8.2 GB | 8,192 | Public HF / `hf-mirror` / ModelScope | 16 GB+ machines; mounts 9B CU & File-Ops LoRAs |
+| `qwen3.5-9b-fused` | Advanced (Minimal) | ~4.2 GB | 8,192 | Local Colab build (`localOnly: true`) | 3.89 GB total (`IQ3_XS` + `Q8_0 mmproj`), zero external LoRA |
+| `ui-tars-1.5-7b` | Advanced (GUI) | ~6.5 GB | 8,192 | Public HF (`mradermacher`) | Specialized open-source GUI grounding model |
+| `qwen2.5-vl-7b` | Advanced (OCR) | ~6.5 GB | 8,192 | Public HF (`ggml-org`) | High-accuracy OCR and document VQA |
 
-应用里实际跑的不是 3.1 节那个全精度模型，而是 Q4_K_M 量化的模型加上 f16 的适配器，在 `llama-server` 里纯 CPU 运行。用第 2 节同样的 8 道题、同一台机器、同一次运行里对比。
+### Optional Local ONNX Image Models (`src/main/image-models/catalog.js`)
+Require optional `onnxruntime-node` (DirectML / CoreML / CPU):
+- `briaai/RMBG-1.4` quantized (~44 MB) — background removal (`image.rmbg`)
+- `RealESRGAN_x4plus.onnx` (~69 MB) — 4× tiled super-resolution (`image.upscale`)
+- `Carve/LaMa-ONNX` (~208 MB) — masked watermark/region removal (`image.inpaint`)
 
-来源：CI 第 11 次运行（2026-11-13）。每格是"答对题数 / 指对题数，首字耗时，每题总耗时（中位数）"。
+---
 
-| 配置 | Windows x64（4 核） | Ubuntu x64（4 核） | macOS arm64（Metal 虚拟机） |
-|---|---|---|---|
-| **带适配器，一趟**（有适配器时的默认） | 6 / 4，3.6 秒，**7.1 秒** | 7 / 5，3.1 秒，**6.6 秒** | 7 / 5，2.6 秒，11.1 秒 |
-| 原版，精确定位（没有适配器时的默认） | 7 / 5，3.4 秒，24.8 秒 | 6 / 4，2.7 秒，16.8 秒 | 上一次运行：8 / 6，5.2 秒，33.8 秒 |
-| 原版，快速定位 | 6 / 0，3.5 秒，10.4 秒 | 5 / 0，2.7 秒，8.1 秒 | 没有测 |
+## 5. Software Verification Suite (Unit & 4-Tier Opaque-Box E2E)
 
-读法：
+ZhiDian ships two independent verification harnesses that run natively on **Windows 11 and Linux** without cloud API keys:
 
-- **耗时降到三分之一左右**（Windows 24.8 → 7.1 秒，Linux 16.8 → 6.6 秒），因为不再有第二趟。AI 光标和回答同时到。
-- **指对的题数和精确定位相当**（4–5 题对 4–5 题），远好于同样快的"快速定位"（0 题）。8 道题的样本分辨不出 4 和 5 的差别。
-- 应用里看到的会比这个数字好一点：应用会把模型给的点吸附到附近的界面元素上（和用户自己的指针吸附是同一个算法），而这里的统计没有做吸附。例如"该点哪个按钮"这一题，带适配器的模型回答正确，点落在"重试"按钮下方 9 像素处，按这里的标准算没指对，在应用里则会吸附到按钮上。
-- **它也会答错**。同一次运行里，"我不想重试了，应该点哪里？"它答成了"点这里的「重试」"；Windows 上"哪个季度最高"答成了第一季度。
-- 这张测试页的界面类型（对话框、价格卡片、表格、代码）和训练数据是同一类，只是内容和版式不同，所以它对应的是 3.1 节里"见过的类型"那一行，不能当作没见过的界面上的成绩。量化加真实渲染之后，指对的比例从离线评测的 94% 降到这里的 50–63%（8 题）。
-- 内存：带适配器时问完 8 题后 1.2 GB（Windows）、1.6 GB（Linux）、1.7 GB（macOS），和不带适配器时相当。
-- 第 12 次运行重复了同样的对比，结果一致：带适配器 Windows 6.5 秒（指对 4 题）、Linux 6.5 秒（5 题）、macOS 12.5 秒（5 题）；原版精确定位 Windows 27.3 秒（5 题）、Linux 17.3 秒（5 题）；原版快速定位仍然是 0 题。
-- **绝对耗时取决于那一次分到的机器**。CI 第 13 次运行（模型和代码路径没有变）整体快了一倍多：带适配器 Windows 2.9 秒（指对 4 题）、Linux 3.9 秒（5 题）；原版精确定位 Windows 10.7 秒（5 题）、Linux 12.5 秒（5 题）；原版快速定位还是 0 题。同一次运行里 macOS 反而更慢（17.8 秒，5 题）。所以三次运行合起来只能说：带适配器每题约 3–7 秒，是同一台机器上精确定位的三分之一到四分之一；指对的题数三次都是 4–5 题。宣传材料里的"约 7 秒""17–25 秒"取的是第 11 次运行，是三次里较慢的一组。
+1. **Pure-Node Unit & Integration Tests (`npm test`)**:
+   - **561 passed, 0 failed, 2 skipped** (`563` total across `18` suites / `40` test files — 2 Linux environment skips: Windows-only PowerShell parser test in `test/desktop-context.test.js` and missing LibreOffice `soffice`) — covers deterministic PPT blueprint/OOXML charts & monotonic self-audit, live-formula `.xlsx` (`<f>SUM`/`AVERAGE`) analytics & Sheet Studio Undo (`c:sheetstudio:undo`), 4-stage RGBA image pipeline, bounded-LCS contract redline diff, screen template matching + Z-order window occlusion subtraction (`overlappingLayers`/`.layer-switch`), zero-switch `parseDesktopActionIntent()` routing, refcounted global `Esc` emergency stop, idle-mode high-risk confirmation, `#cuplan` `c:cu:updateWorkflowStep` server-side risk re-classification, 4-mode file organization & rollback, opt-in Auto-Archive defaults (`DEFAULTS.archive.enabled = false`), Skills registry, strict MCP path sandboxing, and `ghMirror`/`extraArgs` security invariants.
+   - *Video baseline note*: Pre-rendered v1.0.0 launch videos were recorded at the baseline 543-test build; post-audit hardening & stacked-layer NL control tests expanded the passing unit suite to **561 passed, 0 failed, 2 skipped**.
+2. **Dual-Track 4-Tier Opaque-Box E2E Harnesses (`python3 -B test/e2e/opaque/run_all.py`)**:
+   - **Part A (Desktop App)**: **148 registered tests** (`122` baseline + `26` v1.0 / Anti-Human-UX hardening across 4 tiers: `T1 = 58` functional contracts, `T2 = 61` UI/strict-CSP/boundary checks, `T3 = 21` pairwise feature combinations, `T4 = 8` full end-to-end user scenarios; `5/5` `--self-check` gates).
+   - **Part B (Platform Deliverables)**: **46 registered tests** (`T1 = 12`, `T2 = 14`, `T3 = 12`, `T4 = 8`; `5/5` `--self-check` gates) covering packaging ignores, Draft-safe CI release guards, honesty & PII gates, SHA-256 manifests, ModelScope sync, offline `dashboard.html`, and Hermes plugin admission compliance — **194 combined opaque-box E2E tests** (`10/10` self-check gates).
+   - **5-Gate `--self-check`**: enforces discovery parity, JS/Python syntax validity, static anti-cheat scan (zero mocks/tautologies), binary fixture verification (`pdfjs-dist`, `.pptx`/`.xlsx`/`.docx`), and real Headless Chromium strict-CSP verification (`style-src 'self'`, zero `innerHTML`, zero `eval`, zero inline `style=`).
 
-## 4. 安装、指向模式和办公动作在三个系统上的检查
+---
 
-来源同第 2 节（第 9 次运行）。
+## 6. Explicit Evaluation Caveats & Failure Boundaries
 
-| 检查项 | Linux | macOS | Windows |
-|---|---|---|---|
-| 读出资源管理器里选中的文件（对着真实的资源管理器窗口，含中文文件名） | 不适用 | 没有测 | ✅ 第 11、12 次运行；改写后（支持标签页、桌面）的版本：第 13 次运行 |
-| 应用自己下载运行时和模型并校验 SHA-256 | ✅ | ✅ | ✅ |
-| 本地模型启动、回答问题 | ✅ | ✅ | ✅ |
-| 指向模式一个来回：截屏、叠加层盖住整个屏幕并拿到焦点、钉住一块、退出 | ✅ 进入 0.25 秒 | ✅ 进入 0.98 秒（第 11 次运行里因为启动慢没有通过，见下） | ✅ 进入 2.1 秒 |
-| 办公动作全套（合并 PDF、做 PPT、Word 排版与转换、文字排版），结果重新打开核对 | ✅ | ✅ | ✅ |
-| 后加的办公动作（共 33 个）：每个模块逐项核对（Linux）；文档、表格模块逐项核对，外加全部动作在 23 种选中情况下各跑两遍、确认原文件不变且不覆盖（三个系统） | ✅ 第 14 次运行 | ✅ 第 13 次运行 | ✅ 第 13 次运行 |
-| 完整交互（真实鼠标键盘：悬停、右键固定、点选项、追问、选中文字弹出动作…） | ✅ 25 步 | 没有测 | 没有测 |
-
-macOS 和 Windows 的"指向模式"检查是程序自己调用进入和退出，没有人或脚本真的去移动鼠标、按热键；完整的鼠标键盘交互只在 Linux 上自动化测过。
-
-第 13 次运行里 Linux 的完整交互测试在第 24 步失败过一次（第 14 次同一步通过）：面板没有弹出来。没有复现到；从代码看最可能的原因是：点完面板上的按钮后，叠加层还占着键盘焦点，紧接着报告的"选中了文件"被当成"在指点自己的窗口里选了字"而忽略。现在只对选中文字做这个判断，文件不再受影响；改后本机重跑 25 步通过，但这不能证明原因就是它。
-
-第 11 次运行里 macOS 的指向模式检查没有通过：应用刚启动、叠加层页面还没加载完就进入了指向模式（当时只等 5 秒）。等待上限改为 30 秒之后，CI 第 12 次运行里三个系统全部通过（macOS 进入 0.86 秒，Windows 2.9 秒，Linux 0.17 秒）。
+To prevent overclaiming, keep these boundaries front and center:
+1. **Synthetic vs. real-world GUI gap**: The `100%` / `98.44%` gate scores come from `N = 64` and `N = 80` synthetic Chinese/bilingual fixtures. Real third-party desktop applications (Electron apps with custom canvas rendering, unexposed legacy Win32 controls, dense multi-monitor HiDPI layouts) will experience lower grounding accuracy; that is why ZhiDian defaults to **Step-Confirm mode** with visual `#aicursor` preview and enforces both `Esc` and a `24 px` physical mouse kill-switch.
+2. **Latency hardware dependence**: The `522.4 ms` (4B) and `748.6 ms` (9B) numbers were measured on an NVIDIA L4 GPU (`useCudaEval: true`). Pure CPU laptop inference is significantly slower (typically several seconds per turn depending on core count and memory bandwidth).
+3. **Deterministic vs. model work**: All document transformations (42/42 office actions, OOXML `.pptx` charts, `.xlsx` formulas, redline diff HTML, RGBA compositing, file organization) are **100% deterministic pure Node.js code** with zero LLM hallucination risk and work cross-platform via `npm run demo` and standalone MCP (`bin/zhidian-mcp.mjs --standalone`).
+4. **OS feature parity**: Native screen-layer occlusion (`EnumWindows` + `DWMWA_CLOAKED`), Shell COM file selection, and UIA/SendInput Computer Use are **Windows-native**. macOS and Linux users get full access to the 7-studio browser playground, cross-platform headless MCP server, and pure-Python Hermes Agent plugin.
+5. **Reproducing locally**: Run `npm test` for unit verification, `python3 -B test/e2e/opaque/run_all.py --self-check` for the 5-gate E2E check, or `train/v06-colab/` notebooks to reproduce pruning, LoRA training, and `IQ2_S → IQ4_XS` quantization sweeps end to end.

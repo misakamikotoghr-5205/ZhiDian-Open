@@ -1,0 +1,27 @@
+{
+  "name": "zhidian-remotion-deck",
+  "version": "1.0.0",
+  "private": true,
+  "author": "misakamikotoghr-5205",
+  "description": "指点 ZhiDian · 6页 Apple Keynote Bento 动态演示稿 (Remotion 4)",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx HackathonDeck ../zhidian-hackathon-deck.mp4 --concurrency=1 --crf=21 --gl=angle",
+    "render:v06": "remotion render src/index.jsx ZhidianV06Showcase ../zhidian-v06-demo.mp4 --concurrency=2 --crf=20 --gl=angle",
+    "render:v1:en": "remotion render src/index.jsx ZhidianV1LaunchEN ../zhidian-v1-launch-trailer-en.mp4 --concurrency=4 --crf=21 --gl=angle",
+    "render:v1:zh": "remotion render src/index.jsx ZhidianV1LaunchZH ../zhidian-v1-launch-trailer-zh.mp4 --concurrency=4 --crf=21 --gl=angle",
+    "render:v1:hook16": "remotion render src/index.jsx ZhidianV1Hook16x9 ../zhidian-v1-x-hook-15s.mp4 --concurrency=4 --crf=21 --gl=angle",
+    "render:v1:hook9": "remotion render src/index.jsx ZhidianV1Hook9x16 ../zhidian-v1-xhs-vertical-15s.mp4 --concurrency=4 --crf=21 --gl=angle",
+    "export-slides": "node export-pptx.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.543",
+    "@remotion/player": "4.0.543",
+    "@remotion/transitions": "^4.0.543",
+    "playwright-core": "^1.65.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.543"
+  }
+}

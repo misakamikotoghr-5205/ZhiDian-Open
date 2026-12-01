@@ -1,0 +1,15 @@
+{
+  "id": "vision-grounding",
+  "name": "视觉理解与副光标定位",
+  "name_en": "Spatial Vision Grounding & Secondary Cursor",
+  "description": "多图区域（@1/@2）视觉问答、高精度文字提取 OCR 与屏幕副光标精准指向。",
+  "description_en": "Multi-region (@1/@2) screen visual Q&A, high-accuracy OCR text extraction, and secondary-cursor visual grounding directly on screen.",
+  "category": "vision",
+  "version": "1.0.0",
+  "models": ["qwen3.5-9b-fused", "qwen3.5-9b-pruned", "qwen3.5-9b", "qwen3.5-4b-fused", "qwen3.5-4b", "qwen2.5-vl-7b", "ui-tars-1.5-7b"],
+  "triggers": ["看图", "截图", "识别文字", "OCR", "定位", "对比", "指出", "ocr", "screenshot", "vision", "point at", "grounding"],
+  "actions": [
+    { "id": "image.ocr", "label": "提取截图/图片文字并复制", "risk": "read" },
+    { "id": "vision.ask", "label": "多区域视觉分析与副光标指向", "risk": "read" }
+  ]
+}

@@ -17,15 +17,23 @@
 // With the Zhidian pointer adapter loaded (a LoRA trained for exactly this, see train/), step 2
 // disappears: the model ends its answer with one JSON line saying where, and that line is kept
 // out of the visible text.
-import { nativeImage } from 'electron';
 import { GROUNDING_SCHEMA, LOCATE_SCHEMA, SYSTEM_PROMPT, SYSTEM_PROMPT_POINTER, SYSTEM_PROMPT_TEXT, buildGroundingMessages, buildUserContent, locateMessage, stripImages } from '../../core/prompt.js';
 import { PointerReplyFilter } from '../../core/pointer-reply.js';
 import { pointTag } from '../../core/point-tag.js';
 import { Thread } from '../../core/thread.js';
 import { groundingSize, groundingToPixels, parseGrounding } from '../../core/grounding.js';
+import { getModelBudgets } from '../../core/model-budgets.js';
 import { getModel } from './catalog.js';
 
 const MAX_GROUNDED = 2;
+
+let _nativeImage = null;
+async function loadNativeImage() {
+  if (_nativeImage) return _nativeImage;
+  const mod = await import('electron');
+  _nativeImage = mod.nativeImage ?? mod.default?.nativeImage ?? null;
+  return _nativeImage;
+}
 
 class BrainError extends Error {
   constructor(message, kind) {
@@ -75,15 +83,37 @@ export class LocalBrain {
     this.thread.reset();
   }
 
+  #budgets() {
+    const cfg = this.#cfg();
+    if (cfg.mode === 'external') {
+      return getModelBudgets(cfg.externalModel ? { id: cfg.externalModel } : null);
+    }
+    if (typeof this.deps.runtime?.budgets === 'function') {
+      return this.deps.runtime.budgets();
+    }
+    return getModelBudgets(this.deps.runtime?.activeModel?.() ?? null);
+  }
+
   /** Isolated text reasoning for real document/application context; no screenshot history. */
-  async complete({ system, prompt, signal, onText = () => {} }) {
+  async complete({ system, prompt, signal, onText = () => {}, maxTokens } = {}) {
     const ep = await orAborted(this.#endpoint(), signal);
+    const budgets = this.#budgets();
+    const promptLimit = budgets.contextChars;
+    const systemLimit = budgets.systemChars;
+    const requestedMax = typeof maxTokens === 'number' && Number.isFinite(maxTokens)
+      ? Math.floor(maxTokens)
+      : NaN;
+    const outTokens = requestedMax >= 1
+      ? Math.min(requestedMax, budgets.maxOutputTokens)
+      : budgets.maxOutputTokens;
     const input = String(prompt ?? '');
-    const boundedPrompt = input.length > 2800 ? input.slice(0, 2740) + '\n（内容已截断，回答只能依据以上摘录，不要声称读完全文。）' : input;
+    const boundedPrompt = input.length > promptLimit
+      ? input.slice(0, Math.max(0, promptLimit - 60)) + '\n（内容已截断，回答只能依据以上摘录，不要声称读完全文。）'
+      : input;
     const result = await this.#stream(ep, {
-      model: ep.model, max_tokens: 512, temperature: 0.1,
+      model: ep.model, max_tokens: outTokens, temperature: 0.1,
       chat_template_kwargs: { enable_thinking: false },
-      messages: [{ role: 'system', content: String(system ?? '').slice(0, 500) }, { role: 'user', content: boundedPrompt }],
+      messages: [{ role: 'system', content: String(system ?? '').slice(0, systemLimit) }, { role: 'user', content: boundedPrompt }],
     }, onText, signal);
     return result.text;
   }
@@ -211,7 +241,11 @@ export class LocalBrain {
     });
     let plan = thread.plan(refs);
     let userMessage = turn(plan);
-    const base = { model: ep.model, max_tokens: text ? 900 : 512, temperature: 0.2, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
+    const budgets = this.#budgets();
+    const askMaxTokens = text
+      ? Math.max(900, budgets.maxOutputTokens)
+      : (budgets.modelTier === 'advanced' ? budgets.maxOutputTokens : 512);
+    const base = { model: ep.model, max_tokens: askMaxTokens, temperature: 0.2, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
     // One pass (answer plus a JSON line saying where) when the pointer adapter is loaded, or
     // when the user says their own local server runs a model that has it merged in.
     const cfg = this.#cfg();
@@ -325,7 +359,9 @@ export class LocalBrain {
   async #ground(ep, ref, question, answer, signal) {
     const targetPixels = Number(this.#cfg().groundPixels) || (this.deps.runtime.activeModel()?.groundPixels ?? 1_050_000);
     const size = groundingSize(ref.imageSize.w, ref.imageSize.h, { targetPixels });
-    const img = nativeImage.createFromBuffer(ref.image.buffer).resize({ width: size.w, height: size.h, quality: 'best' });
+    const ni = this.deps.nativeImage ?? await loadNativeImage();
+    if (!ni) throw new BrainError('当前环境不支持本地图像缩放定位。', 'local');
+    const img = ni.createFromBuffer(ref.image.buffer).resize({ width: size.w, height: size.h, quality: 'best' });
     const url = 'data:image/jpeg;base64,' + img.toJPEG(92).toString('base64');
     const body = {
       model: ep.model,

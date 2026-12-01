@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面（演示用）</title>
+<style>
+  body { margin: 0; background: #e9ecf2; color: #1d2129; font: 15px/1.6 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; user-select: none; }
+  .win { position: absolute; background: #fff; border: 1px solid #d5d9e2; border-radius: 10px; box-shadow: 0 10px 30px rgba(20, 30, 60, 0.12); overflow: hidden; }
+  .bar { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #f5f6f9; border-bottom: 1px solid #e3e6ee; font-size: 13px; color: #5b6275; }
+  .bar b { color: #1d2129; font-weight: 600; }
+  .dots { display: flex; gap: 6px; margin-right: 6px; } .dots i { width: 10px; height: 10px; border-radius: 50%; background: #d3d7e0; }
+  #editor { left: 36px; top: 36px; width: 600px; height: 560px; }
+  #text { margin: 0; padding: 22px 26px; height: 480px; font-size: 17px; line-height: 1.9; white-space: pre-wrap; outline: none; user-select: text; cursor: text; }
+  #text::selection, #text *::selection { background: #b9d4ff; }
+  #folder { left: 664px; top: 36px; width: 580px; height: 560px; }
+  #files { position: relative; height: 500px; padding: 26px 22px; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 150px; gap: 14px 10px; align-content: start; }
+  .file { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px 8px; border-radius: 10px; border: 1px solid transparent; font-size: 13.5px; text-align: center; word-break: break-all; }
+  .file.sel { background: #dbe8ff; border-color: #9dbcf5; }
+  .file.new { animation: arrive 0.5s ease-out; }
+  @keyframes arrive { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+  .ico { width: 58px; height: 72px; border-radius: 7px; display: grid; place-items: end center; padding-bottom: 8px; font-size: 12px; font-weight: 700; color: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+  .ico.docx { background: #2b6de0; } .ico.pdf { background: #d9463d; } .ico.png { background: #2a9d6f; } .ico.md { background: #6b7280; } .ico.pptx { background: #e07a2b; }
+  #band { position: fixed; display: none; border: 1px solid #4a86ee; background: rgba(74, 134, 238, 0.14); pointer-events: none; }
+  #hint { position: fixed; left: 36px; bottom: 14px; color: #8a91a3; font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <div class="win" id="editor">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span><b>会议纪要.txt</b> — 文本编辑器</div>
+    <div id="text" contenteditable="true" spellcheck="false" data-target="text">会议纪要:今天讨论了Q3的销售数据,大家认为华东区表现最好(同比增长31%).接下来要重点
+关注回款周期,目前部分客户账期超过90天,财务部将在下周一之前给出方案。
+1.确认各区目标
+2.更新CRM数据</div>
+  </div>
+  <div class="win" id="folder">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span><b>季度汇报</b> — 文件夹</div>
+    <div id="files" data-target="files"></div>
+  </div>
+  <div id="band"></div>
+  <div id="hint">演示用页面：文字是真实选中的；右边的文件夹是示意界面，里面的文件是磁盘上真实的文件。</div>
+<script>
+  // The folder view: tiles for real files, with the usual
+  // rubber-band selection. The recorder names the files (window.setFiles) and reads what is
+  // selected (window.__selected).
+  const files = document.getElementById('files'), band = document.getElementById('band');
+  window.__selected = [];
+  function tile(name, isNew) {
+    const ext = name.split('.').pop().toLowerCase();
+    const el = document.createElement('div');
+    el.className = 'file' + (isNew ? ' new' : '');
+    el.dataset.name = name;
+    el.innerHTML = `<div class="ico ${ext}">${ext.toUpperCase()}</div><span></span>`;
+    el.querySelector('span').textContent = name;
+    files.append(el);
+  }
+  window.addFile = (name) => tile(name, true);
+  window.setFiles = (names) => {
+    files.textContent = '';
+    names.forEach((n) => tile(n, false));
+  };
+  let from = null;
+  const refresh = (box) => {
+    window.__selected = [];
+    for (const el of files.children) {
+      const r = el.getBoundingClientRect();
+      const hit = box && r.left < box.x + box.w && r.right > box.x && r.top < box.y + box.h && r.bottom > box.y;
+      el.classList.toggle('sel', Boolean(hit));
+      if (hit) window.__selected.push(el.dataset.name);
+    }
+  };
+  files.addEventListener('mousedown', (e) => {
+    from = { x: e.clientX, y: e.clientY };
+    refresh(null);
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!from) return;
+    const box = { x: Math.min(from.x, e.clientX), y: Math.min(from.y, e.clientY), w: Math.abs(e.clientX - from.x), h: Math.abs(e.clientY - from.y) };
+    Object.assign(band.style, { display: 'block', left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+    refresh(box);
+  });
+  window.addEventListener('mouseup', () => {
+    from = null;
+    band.style.display = 'none';
+  });
+</script>
+</body>
+</html>

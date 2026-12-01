@@ -1,0 +1,22 @@
+{
+  "task": "computer-use",
+  "tier": "advanced",
+  "baseModel": "Qwen/Qwen3.5-9B",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "loadIn4Bit": false,
+  "rank": 16,
+  "trainableParams": 29097984,
+  "steps": 400,
+  "lossFirst": 0.9326,
+  "lossLast": 0.0325,
+  "evalCount": 80,
+  "baseValidJsonPct": 100.0,
+  "baseExactAccuracyPct": 46.25,
+  "validJsonPct": 100.0,
+  "exactAccuracyPct": 100.0,
+  "deltaExactAccuracyPct": 53.75,
+  "adapterFile": "zhidian-v06-9b-computer-use-lora.gguf",
+  "size": 58214016,
+  "sha256": "06d1e00391d056ad2c7f81bedc82fdea50d372cb36f60393a2bfb3cb47aee2d1",
+  "seconds": 3026.4
+}

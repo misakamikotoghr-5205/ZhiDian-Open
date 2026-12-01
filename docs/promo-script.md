@@ -1,5 +1,7 @@
 # 宣传介绍片：论证与解说词
 
+> **历史归档文档（Archived / Legacy v0.4–v0.5 Script）**：本文档记录早期 `0.8B` / `33 actions` 原型宣传片论证稿，已升级替代（superseded by **ZhiDian v1.0.0**，现为 `Qwen3.5-4B / 9B`、42 项本地确定性办公动作、七大严格 CSP 工坊与叠放图层自然语言操控）。最新 v1.0.0 发布说明与基准边界请见 [`README.zh-CN.md`](../README.zh-CN.md)、[`docs/releases/v1.0.0.md`](releases/v1.0.0.md) 与 [`docs/benchmarks.md`](benchmarks.md)。
+
 成片：[`promo/zhidian-promo.mp4`](../promo/zhidian-promo.mp4)（1920×1080，约 3 分钟，无声，带中文字幕）。
 这份文档是它的文字版：先是四个角度的论证（NABC），再是可以照着念的解说词。
 
@@ -55,7 +57,7 @@
 
 要说准确：Google 和微软都有在本机运行的部分，不能说它们"没有本地版本"。差别在于它们要特定的新电脑，而且一到真正回答或执行动作就要联网或过一道云端检查；指点默认整条链路都在一台普通电脑上。
 
-我们的取舍：不要求新电脑，不要求联网，不要求会写提示词。代价也要说：模型小，能力有限；目前是黑客松原型，没有人在真实的笔记本上长期用过。
+我们的取舍：不要求新电脑，不要求联网，不要求会写提示词。代价也要说：早期 0.8B 版本模型小、能力有限；最新 4B/9B 版本架构与实测边界见 [`benchmarks.md`](benchmarks.md)。
 
 [^ctd]: Microsoft 支持文档 "Click to Do: do more with what's on your screen"，硬件要求和隐私说明（2026 年 11 月查阅；其中"文字动作会把选中的文字发到云端做安全检查"一条取自搜索结果对该页的引述，没有打开原页面逐字核对）：<https://support.microsoft.com/windows/ai/ai-features/click-to-do-do-more-with-what-s-on-your-screen>
 [^mp]: 公开报道，说法不完全一致：识别"指着什么"在本机，执行动作时把内容交给云端的 Gemini。见 Android Authority <https://www.androidauthority.com/googlebook-magic-pointer-local-cloud-processing-3715403/> 和 BGR <https://bgr.com/2173683/google-magic-pointer-frustrating-trend/>（2026 年 11 月查阅）。

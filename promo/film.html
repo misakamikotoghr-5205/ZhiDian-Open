@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>指点 · 智能指针 — 宣传介绍片</title>
+<link rel="stylesheet" href="film.css">
+</head>
+<body>
+<div id="film">
+
+  <!-- ============================================================ 0 · 冷开场 -->
+  <section class="scene" data-start="0" data-end="9">
+    <div class="el kicker" style="left:160px; top:300px" data-at="0.4">一个关于鼠标指针的开源项目</div>
+    <div class="el h0" style="left:160px; top:380px" data-at="1.1">AI 已经很聪明了。</div>
+    <div class="el h0" style="left:160px; top:540px" data-at="3.4"><span class="me">但对大多数人来说，</span><br>它还是太难用。</div>
+  </section>
+
+  <!-- ============================================================ N · 需求 -->
+  <section class="scene" data-start="9" data-end="35">
+    <div class="el badge" data-at="0.2" data-anim="left"><div class="letter">N</div><div class="name">需求<small>NEED</small></div></div>
+    <div class="el h1" style="left:96px; top:196px" data-at="0.7">难的不是 AI，是<span class="me">用上</span> AI 的那几步</div>
+
+    <div class="el body dim" style="left:96px; top:338px" data-at="2.4">想问屏幕上的一个东西，今天要这样做：</div>
+    <div class="el steps" style="left:96px; top:398px" data-at="3.0"><span class="pill bad">截图</span><span class="arrow">→</span><span class="pill bad">切到聊天窗口</span><span class="arrow">→</span><span class="pill bad">粘贴</span><span class="arrow">→</span><span class="pill bad">琢磨提示词怎么写</span><span class="arrow">→</span><span class="pill bad">等回答</span><span class="arrow">→</span><span class="pill bad">再切回来</span></div>
+
+    <div class="el card" style="left:96px; top:520px; width:556px; height:300px" data-at="7.0">
+      <div class="h3 warn">要会写提示词</div>
+      <div class="body" style="margin-top:14px">说不清楚，就得不到好答案。会用的人越用越顺，不会的人被挡在门外。</div>
+    </div>
+    <div class="el card" style="left:682px; top:520px; width:556px; height:300px" data-at="10.2">
+      <div class="h3 warn">要联网，要上传</div>
+      <div class="body" style="margin-top:14px">屏幕上的合同、报表、聊天记录，要先发到别人的服务器上。</div>
+    </div>
+    <div class="el card" style="left:1268px; top:520px; width:556px; height:300px" data-at="13.4">
+      <div class="h3 warn">要新电脑</div>
+      <div class="body" style="margin-top:14px">Windows 自带的同类功能要求 Copilot+ PC：40 TOPS 的 NPU、16 GB 内存。</div>
+      <div class="small" style="margin-top:10px">来源：Microsoft 支持文档 · Click to Do</div>
+    </div>
+
+    <div class="el h2" style="left:96px; top:868px; width:1728px" data-at="17.6">而办公室里最常见的需求其实很朴素：<br><span class="me">“把这几个文件合成一个 PDF” “这段话帮我排一下版”。</span></div>
+  </section>
+
+  <!-- ============================================================ A · 方法 -->
+  <section class="scene" data-start="35" data-end="43">
+    <div class="el badge ai" data-at="0.2" data-anim="left"><div class="letter">A</div><div class="name">方法<small>APPROACH</small></div></div>
+    <div class="el h1" style="left:96px; top:300px; width:1700px" data-at="0.7">把 AI 装进每个人都会用的东西：<br><span class="me">鼠标指针</span></div>
+    <div class="el" style="left:96px; top:600px; display:flex; gap:28px" data-at="2.6">
+      <div class="card" style="width:820px"><div class="h2"><span class="me">指着问</span></div><div class="body" style="margin-top:10px">鼠标停在哪，就问哪。<br>AI 再用它自己的光标指回来。</div></div>
+      <div class="card" style="width:820px"><div class="h2"><span class="ai">选中就办</span></div><div class="body" style="margin-top:10px">选中文件或文字，旁边就列出能做的事。<br>点一下，做完。</div></div>
+    </div>
+  </section>
+
+  <!-- A · 指着问（真实界面录屏） -->
+  <section class="scene" data-start="43" data-end="75" id="scene-ask">
+    <div class="el screen" style="left:256px; top:40px; width:1408px; height:880px" data-at="0" data-anim="scale" data-clip="ask" data-frames="1408"
+         data-map="[[0,1.06],[1.6,2.96],[3.6,5.8],[5,7.09],[6.6,9.5],[7.6,12.57],[11.2,16.27],[14.2,19.38],[16.6,24.13],[18.6,28.15],[20,30.14],[21,34.09],[25.4,38.67],[28.4,41.77],[30,43.82],[31.6,45.43]]"
+         data-zoom="[[0,1,641,400],[1.6,1,641,400],[3.2,1.45,445,318],[29.6,1.45,445,318],[31.2,1,641,400]]"><img alt=""></div>
+    <div class="el pill me" style="left:40px; top:40px; font-size:24px" data-at="0.3">A · 指着问</div>
+    <div class="el caption" style="top:948px" data-at="0.5" data-out="4.6">按下热键，鼠标<span class="key">停住</span>：对话框自己出现在它旁边</div>
+    <div class="el caption" style="top:948px" data-at="4.9" data-out="6.5"><span class="key">右键</span>固定。要读入的只有框住的这一小块</div>
+    <div class="el caption" style="top:948px" data-at="6.8" data-out="10.6">直接打字，或者<span class="key">左键</span>点一个选项</div>
+    <div class="el caption" style="top:948px" data-at="10.9" data-out="14.3">AI 用<span class="ai">它自己的光标</span>指回屏幕：就是这一格</div>
+    <div class="el caption" style="top:948px" data-at="14.6" data-out="20.6">再<span class="key">右键</span>两次：把两样东西都固定下来，问“哪个更便宜”</div>
+    <div class="el caption" style="top:948px" data-at="20.9" data-out="29.8">它说出答案，并且<span class="ai">指给你看</span>是哪一个</div>
+    <div class="el caption" style="top:948px" data-at="30.1">Esc 回到原来的窗口，答案和标记还留着</div>
+    <div class="el pill" style="left:1470px; top:60px; font-size:22px; background:rgba(11,12,16,.85)" data-at="6.6" data-out="7.6" data-dur="0.2">等待首字 3.1 秒 · 快进</div>
+    <div class="el pill" style="left:1470px; top:60px; font-size:22px; background:rgba(11,12,16,.85)" data-at="14.2" data-out="18.6" data-dur="0.2">快进 ×2</div>
+    <div class="el pill" style="left:1470px; top:60px; font-size:22px; background:rgba(11,12,16,.85)" data-at="20.0" data-out="21.0" data-dur="0.2">等待首字 4.0 秒 · 快进</div>
+    <div class="el note" style="left:256px; top:1024px; width:1408px; text-align:center" data-at="1.0"><span class="tag">回放</span>　真实界面录屏；回答、坐标和耗时取自 CI 上真实模型的运行记录（4 核 CPU，无显卡），界面上同样标着“回放”</div>
+  </section>
+
+  <!-- A · 选中就办（真实界面录屏，无模型参与） -->
+  <section class="scene" data-start="75" data-end="98" id="scene-act">
+    <div class="el screen" style="left:256px; top:40px; width:1408px; height:880px" data-at="0" data-anim="scale" data-clip="act" data-frames="1059"
+         data-map="[[0,0.8],[2.6,4.46],[4.6,7.27],[7.2,10.28],[8.2,12.97],[10.6,16.97],[12.8,19.65],[14.6,21.74],[16.6,24.14],[17.6,28.23],[19.4,30.77],[22.6,33.85]]"
+         data-zoom="[[0,1,641,400],[0.9,1.3,420,235],[8.0,1.3,420,235],[10.0,1.3,860,300],[22.0,1.3,860,300]]"><img alt=""></div>
+    <div class="el pill ai" style="left:40px; top:40px; font-size:24px" data-at="0.3">A · 选中就办</div>
+    <div class="el caption" style="top:948px" data-at="0.5" data-out="4.4">不用热键：<span class="key">选中</span>一段文字，面板出现在鼠标旁</div>
+    <div class="el caption" style="top:948px" data-at="4.7" data-out="10.2"><span class="key">左键</span>点“自动排版”，粘贴：空格、标点、断行都理顺了，一个字没改</div>
+    <div class="el caption" style="top:948px" data-at="10.6" data-out="17.4"><span class="key">选中</span>几个文件，点“合并成 PDF”：新文件出现在原文件旁边</div>
+    <div class="el caption" style="top:948px" data-at="17.8">再点“做成 PPT”。原文件一个都没有动</div>
+    <div class="el pill" style="left:1470px; top:60px; font-size:22px; background:rgba(11,12,16,.85)" data-at="8.2" data-out="10.6" data-dur="0.2">快进 ×2</div>
+    <div class="el pill" style="left:1470px; top:60px; font-size:22px; background:rgba(11,12,16,.85)" data-at="14.6" data-out="16.4" data-dur="0.2">转换中 · 快进</div>
+    <div class="el pill" style="left:1470px; top:60px; font-size:22px; background:rgba(11,12,16,.85)" data-at="17.6" data-out="19.4" data-dur="0.2">快进 ×4</div>
+    <div class="el note" style="left:256px; top:1024px; width:1408px; text-align:center" data-at="1.0">真实界面录屏，这部分不经过模型。选中的文件在 Windows 资源管理器 / macOS 访达里读取；此处是 Linux 录屏，文件夹是示意界面，选中项由脚本送入</div>
+  </section>
+
+  <!-- A · 真实产出 -->
+  <section class="scene" data-start="98" data-end="110" id="scene-out">
+    <div class="el pill ai" style="left:40px; top:40px; font-size:24px" data-at="0.2">A · 这些是它真实做出来的文件</div>
+    <div class="el" style="left:96px; top:130px; width:840px" data-at="0.5">
+      <div class="h3">Word 一键排版 <span class="dim" style="font-size:26px">左：原文件　右：排版后（文字逐字相同）</span></div>
+      <div class="screen" style="margin-top:16px; width:840px; height:594px; background:#fff"><img src="assets/restyle.png" alt="" style="object-fit:contain"></div>
+    </div>
+    <div class="el" style="left:984px; top:130px; width:840px" data-at="2.2">
+      <div class="h3">几个文件 → 一份 PPT <span class="dim" style="font-size:26px">PDF、图片一页一张，文档按标题分页</span></div>
+      <div class="screen" style="margin-top:16px; width:840px; height:594px; background:#2a2c38"><img src="assets/deck.png" alt="" style="object-fit:contain"></div>
+    </div>
+    <div class="el h2" style="left:96px; top:820px; width:1728px" data-at="5.0">这些动作是<span class="me">确定的本地程序</span>，不是让模型去猜。<br>做了什么、哪里没做到，面板会如实告诉你。</div>
+  </section>
+
+  <section class="scene" data-start="110" data-end="118">
+    <div class="el badge ai" data-at="0.2" data-anim="left"><div class="letter">A</div><div class="name">方法<small>APPROACH</small></div></div>
+    <div class="el h1" style="left:96px; top:250px" data-at="0.5">底下是什么</div>
+    <div class="el" style="left:96px; top:420px; display:flex; flex-direction:column; gap:26px" data-at="1.2">
+      <div class="pill me" style="font-size:36px; padding:18px 34px">一个 0.8B 的本地视觉模型 <span class="dim">Qwen3.5 · 量化后 0.74 GB · llama.cpp</span></div>
+      <div class="pill ai" style="font-size:36px; padding:18px 34px">一个我们自己训练的 LoRA 指针适配器 <span class="dim">12.8 MB · 让它一趟说出答案和位置</span></div>
+      <div class="pill" style="font-size:36px; padding:18px 34px">纯 CPU · 离线 · 不装任何原生模块 <span class="dim">Windows / macOS / Linux</span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ B · 收益 -->
+  <section class="scene" data-start="118" data-end="144">
+    <div class="el badge" data-at="0.2" data-anim="left"><div class="letter">B</div><div class="name">收益<small>BENEFIT</small></div></div>
+    <div class="el h1" style="left:96px; top:196px" data-at="0.6">对用的人来说，这意味着</div>
+
+    <div class="el card stat" style="left:96px; top:340px; width:556px; height:300px" data-at="2.0">
+      <div class="num me">0<small>行提示词</small></div>
+      <div class="label">停住、右键、左键。<br>会用鼠标，就会用它。</div>
+    </div>
+    <div class="el card stat" style="left:682px; top:340px; width:556px; height:300px" data-at="5.0">
+      <div class="num me">0<small>字节上传</small></div>
+      <div class="label">截屏、模型、文件转换都在本机。<br>断网照常用。</div>
+    </div>
+    <div class="el card stat" style="left:1268px; top:340px; width:556px; height:300px" data-at="8.0">
+      <div class="num me">0.74<small>GB 模型</small></div>
+      <div class="label">运行时内存 1–2 GB，没有显卡的普通笔记本就能跑。</div>
+      <div class="src">CI 实测 · Windows / Linux · 4 核 CPU</div>
+    </div>
+
+    <div class="el card stat" style="left:96px; top:670px; width:848px; height:320px" data-at="11.5">
+      <div class="num ai"><span data-count="24.8,7.1" data-decimals="1" data-delay="0.4" data-countdur="1.8">7.1</span><small>秒　回答和位置一趟给出</small></div>
+      <div class="label">小模型原本要两趟、17–25 秒。我们训练的适配器让它一趟说完；在<b>训练中没见过的界面类型</b>上，指对的比例从 10% 到 72.5%。</div>
+      <div class="src">CI 实测 · 4 核 CPU · 同一组 8 题　|　离线评测 · 各 120 条 · train/results/eval.json</div>
+    </div>
+    <div class="el card stat" style="left:974px; top:670px; width:410px; height:320px" data-at="15.5">
+      <div class="num me"><span id="fact-actions">33</span><small>种</small></div>
+      <div class="label">办公动作，一次点击。<br>原文件一个字不动。</div>
+    </div>
+    <div class="el card stat" style="left:1414px; top:670px; width:410px; height:320px" data-at="18.5">
+      <div class="num me">3<small>个系统</small></div>
+      <div class="label">每次提交都自动装模型、提问、转换文件。</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ C · 竞争 -->
+  <section class="scene" data-start="144" data-end="170">
+    <div class="el badge" data-at="0.2" data-anim="left"><div class="letter">C</div><div class="name">竞争<small>COMPETITION</small></div></div>
+    <div class="el h1" style="left:96px; top:196px" data-at="0.6">大厂也在做“AI 指针”，但都要你先换点什么</div>
+    <div class="el card" style="left:96px; top:326px; width:1728px; padding:10px 26px 14px" data-at="2.4">
+      <table class="vs">
+        <tr><th></th><th>Google Magic Pointer</th><th>Windows Click to Do</th><th>聊天框式 AI 助手</th><th class="us">指点</th></tr>
+        <tr><td>需要的电脑</td><td>Googlebook</td><td>Copilot+ PC<br><span class="dim">40 TOPS NPU · 16 GB 内存</span></td><td>不限，但要联网和账号</td><td class="us">普通笔记本，纯 CPU</td></tr>
+        <tr><td>内容去哪里</td><td>交给 Gemini<span class="dim">（云端）</span></td><td>屏幕分析在本机；<br>问 Copilot 时联网</td><td>上传到云端</td><td class="us">不出本机</td></tr>
+        <tr><td>怎么开口</td><td>晃鼠标、圈选</td><td>快捷键 + 点选</td><td>截图、粘贴、写提示词</td><td class="us">停住或选中，点一下</td></tr>
+        <tr><td>指回屏幕</td><td class="no">没有</td><td class="no">没有</td><td class="no">没有</td><td class="us"><span class="yes">AI 光标指给你看</span></td></tr>
+        <tr><td>文件与排版</td><td>交给云端模型</td><td>文字、图片的若干动作</td><td>靠对话来回试</td><td class="us">确定的本地工具，不改原文件</td></tr>
+      </table>
+    </div>
+    <div class="el small" style="left:96px; top:880px; width:1728px" data-at="4.0">竞品信息来自各自的官方文档与公开报道（2026 年 11 月查阅）。「指点」处于早期开源演进阶段。</div>
+    <div class="el h2" style="left:96px; top:936px; width:1728px" data-at="14.0">我们的取舍：<span class="me">不要求新电脑，不要求联网，不要求会写提示词。</span></div>
+  </section>
+
+  <!-- ============================================================ 结尾 -->
+  <section class="scene" data-start="170" data-end="182" data-fade="0.8">
+    <div class="el h0" style="left:0; right:0; top:300px; text-align:center" data-at="0.8">让所有人都能用上<br><span class="me">更简单的 AI</span></div>
+    <div class="el h2" style="left:0; right:0; top:640px; text-align:center" data-at="3.6">指点 · 智能指针</div>
+    <div class="el body dim" style="left:0; right:0; top:730px; text-align:center" data-at="4.6">开源 · Apache-2.0　github.com/misakamikotoghr-5205/ZhiDian-Open</div>
+    <div class="el small" style="left:0; right:0; top:960px; text-align:center" data-at="6.0">早期原型演示。片中全部数字的来源和测量方法见仓库 docs/benchmarks.md</div>
+  </section>
+
+  <div id="bar" class="progress" style="position:absolute"></div>
+</div>
+<script src="film.js"></script>
+</body>
+</html>

@@ -29,15 +29,44 @@ const safeEqual = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
+const MAX_MCP_SESSIONS = 32;
+const DEFAULT_SESSION_IDLE_MS = 30 * 60 * 1000;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
 /**
  * @param {object} o
  * @param {number} o.port       0 picks a free port
  * @param {string} o.token
  * @param {object} o.service    { list(), deref(handle, who), point(args, who), context?(), proposeContextPlan?(args) }
  * @param {string} o.version
+ * @param {number} [o.maxSessions=32]
+ * @param {number} [o.idleTimeoutMs=1800000]
  */
-export async function startMcpServer({ port, token, service, version }) {
-  const sessions = new Map(); // sessionId -> { transport, server, client }
+export async function startMcpServer({
+  port,
+  token,
+  service,
+  version,
+  maxSessions = MAX_MCP_SESSIONS,
+  idleTimeoutMs = DEFAULT_SESSION_IDLE_MS,
+}) {
+  const sessionCap = Math.max(1, Number(maxSessions) || MAX_MCP_SESSIONS);
+  const idleLimitMs = Math.max(1000, Number(idleTimeoutMs) || DEFAULT_SESSION_IDLE_MS);
+  const sessions = new Map(); // sessionId -> { transport, server, client, lastActivityAt }
+  let pendingSessions = 0;
+
+  const reapIdleSessions = () => {
+    const now = Date.now();
+    for (const [id, session] of sessions.entries()) {
+      if (now - (session.lastActivityAt || 0) > idleLimitMs) {
+        sessions.delete(id);
+        session.transport?.close?.().catch?.(() => {});
+      }
+    }
+  };
+  const reaperIntervalMs = Math.max(1000, Math.min(60_000, Math.floor(idleLimitMs / 2)));
+  const reaperTimer = setInterval(reapIdleSessions, reaperIntervalMs);
+  reaperTimer.unref?.();
 
   const buildServer = (session) => {
     const who = () => session.client || 'MCP agent';
@@ -167,6 +196,55 @@ export async function startMcpServer({ port, token, service, version }) {
         },
       );
     }
+
+    if (typeof service.listSkills === 'function') {
+      server.registerTool(
+        'list_skills',
+        {
+          title: 'List available ZhiDian v1.0 modular skills',
+          description: 'List installed modular skills (process-interact, file-organizer, auto-archiver, vision-grounding, image-studio, office-docs), their triggers, supported models, and actions.',
+          inputSchema: { query: z.string().max(120).optional().describe('Optional filter keyword') },
+          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        },
+        async ({ query }) => {
+          const items = await service.listSkills(query);
+          return { content: [{ type: 'text', text: JSON.stringify({ skills: items }, null, 1) }] };
+        },
+      );
+    }
+
+    if (typeof service.identifyLayer === 'function') {
+      server.registerTool(
+        'identify_screen_layer',
+        {
+          title: 'Identify owning window layer and process for a pinned screenshot',
+          description: 'Match a pinned referent handle (@1, latest) or clipboard screenshot against the background full-screen capture and OS Z-order window stack to identify the exact owning process (HWND, PID, app, title, window-relative box).',
+          inputSchema: { handle: z.string().optional().describe('Referent handle such as "@1", "latest", or "clipboard"') },
+          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        },
+        async ({ handle }) => {
+          const res = await service.identifyLayer(handle ?? 'latest');
+          return { isError: !res?.ok, content: [{ type: 'text', text: JSON.stringify(res, null, 1) }] };
+        },
+      );
+    }
+
+    if (typeof service.listActiveFiles === 'function') {
+      server.registerTool(
+        'list_active_files',
+        {
+          title: 'List active running documents and auto-archive status',
+          description: 'Read the currently running user documents (Office/WPS/PDF/editors), their live predicted categories, and any pending close-triggered auto-archive jobs.',
+          inputSchema: {},
+          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        },
+        async () => {
+          const res = await service.listActiveFiles();
+          return { content: [{ type: 'text', text: JSON.stringify(res, null, 1) }] };
+        },
+      );
+    }
+
     return server;
   };
 
@@ -191,43 +269,103 @@ export async function startMcpServer({ port, token, service, version }) {
 
       const sid = req.headers['mcp-session-id'];
       if (req.method === 'POST') {
-        const chunks = [];
-        let size = 0;
-        for await (const c of req) {
-          size += c.length;
-          if (size > 4 * 1024 * 1024) return deny(res, 413, 'request too large');
-          chunks.push(c);
+        const rejectTooLarge = () => {
+          req.pause();
+          const payload = JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'request too large' }, id: null });
+          if (!res.headersSent) {
+            res.writeHead(413, { 'content-type': 'application/json', connection: 'close' });
+          }
+          const forceDestroy = setTimeout(() => {
+            if (!req.destroyed) req.destroy();
+          }, 200);
+          forceDestroy.unref?.();
+          res.end(payload, () => {
+            clearTimeout(forceDestroy);
+            if (!req.destroyed) req.destroy();
+          });
+        };
+        const declaredLen = Number(req.headers['content-length']);
+        if (Number.isFinite(declaredLen) && declaredLen > MAX_BODY_BYTES) {
+          rejectTooLarge();
+          return;
+        }
+        const { tooLarge, buf } = await new Promise((resolve, reject) => {
+          const chunks = [];
+          let size = 0;
+          let done = false;
+          const finish = (result, err) => {
+            if (done) return;
+            done = true;
+            req.off('data', onData);
+            req.off('end', onEnd);
+            req.off('error', onError);
+            if (err) reject(err);
+            else resolve(result);
+          };
+          const onData = (c) => {
+            size += c.length;
+            if (size > MAX_BODY_BYTES) {
+              req.pause();
+              finish({ tooLarge: true, buf: null });
+              return;
+            }
+            chunks.push(c);
+          };
+          const onEnd = () => finish({ tooLarge: false, buf: Buffer.concat(chunks) });
+          const onError = (err) => finish(null, err);
+          req.on('data', onData);
+          req.once('end', onEnd);
+          req.once('error', onError);
+        });
+        if (tooLarge) {
+          rejectTooLarge();
+          return;
         }
         let body;
         try {
-          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || 'null');
+          body = JSON.parse(buf.toString('utf8') || 'null');
         } catch {
           return deny(res, 400, 'invalid JSON');
         }
         let session = sid ? sessions.get(String(sid)) : null;
         if (!session) {
           if (sid || !isInitializeRequest(body)) return deny(res, 400, 'unknown session: send initialize first');
-          session = { client: String(req.headers['user-agent'] ?? '').split('/')[0] || '' };
-          session.transport = new StreamableHTTPServerTransport({
-            sessionIdGenerator: () => crypto.randomUUID(),
-            onsessioninitialized: (id) => sessions.set(id, session),
-          });
-          session.transport.onclose = () => {
-            const id = session.transport.sessionId;
-            if (id) sessions.delete(id);
-          };
-          session.server = buildServer(session);
-          session.server.server.oninitialized = () => {
-            const info = session.server.server.getClientVersion();
-            if (info?.name) session.client = prettyClient(info.name);
-          };
-          await session.server.connect(session.transport);
+          reapIdleSessions();
+          if (sessions.size + pendingSessions >= sessionCap) {
+            return deny(res, 429, `too many active MCP sessions (limit ${sessionCap})`);
+          }
+          pendingSessions++;
+          try {
+            session = { client: String(req.headers['user-agent'] ?? '').split('/')[0] || '', lastActivityAt: Date.now() };
+            session.transport = new StreamableHTTPServerTransport({
+              sessionIdGenerator: () => crypto.randomUUID(),
+              onsessioninitialized: (id) => {
+                session.lastActivityAt = Date.now();
+                sessions.set(id, session);
+              },
+            });
+            session.transport.onclose = () => {
+              const id = session.transport.sessionId;
+              if (id) sessions.delete(id);
+            };
+            session.server = buildServer(session);
+            session.server.server.oninitialized = () => {
+              const info = session.server.server.getClientVersion();
+              if (info?.name) session.client = prettyClient(info.name);
+            };
+            await session.server.connect(session.transport);
+            return await session.transport.handleRequest(req, res, body);
+          } finally {
+            pendingSessions--;
+          }
         }
+        session.lastActivityAt = Date.now();
         return await session.transport.handleRequest(req, res, body);
       }
       if (req.method === 'GET' || req.method === 'DELETE') {
         const session = sid ? sessions.get(String(sid)) : null;
         if (!session) return deny(res, 400, 'unknown session');
+        session.lastActivityAt = Date.now();
         return await session.transport.handleRequest(req, res);
       }
       return deny(res, 405, 'method not allowed');
@@ -235,6 +373,7 @@ export async function startMcpServer({ port, token, service, version }) {
       if (!res.headersSent) deny(res, 500, String(err?.message ?? err));
     }
   });
+  httpServer.headersTimeout = 15_000;
 
   await new Promise((resolve, reject) => {
     httpServer.once('error', reject);
@@ -247,9 +386,16 @@ export async function startMcpServer({ port, token, service, version }) {
   return {
     port: httpServer.address().port,
     sessions,
+    headersTimeout: httpServer.headersTimeout,
+    reapIdleSessions,
     async close() {
+      clearInterval(reaperTimer);
       for (const s of sessions.values()) await s.transport.close().catch(() => {});
-      await new Promise((r) => httpServer.close(() => r()));
+      sessions.clear();
+      await new Promise((r) => {
+        httpServer.close(() => r());
+        httpServer.closeIdleConnections?.();
+      });
     },
   };
 }
@@ -259,6 +405,7 @@ export function prettyClient(name) {
   if (n.includes('claude-code') || n.includes('claude code')) return 'Claude Code';
   if (n.includes('claude')) return 'Claude';
   if (n.includes('cursor')) return 'Cursor';
+  if (n.includes('hermes')) return 'Hermes Agent';
   if (n.includes('zhidian-bridge')) return 'MCP 桥接';
   return String(name).slice(0, 32);
 }

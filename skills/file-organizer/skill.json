@@ -1,0 +1,15 @@
+{
+  "id": "file-organizer",
+  "name": "框选文件智能整理",
+  "name_en": "Smart Box-Select File Organizer",
+  "description": "按内容语义与扩展名自动分类框选文件，预览后安全移动并写入可一键撤销的回滚日志。",
+  "description_en": "Classifies selected files across 4 modes (category, project, date, custom) with dry-run preview, collision-safe moves, and 1-click rollback logs.",
+  "category": "files",
+  "version": "1.0.0",
+  "models": ["qwen3.5-9b-fused", "qwen3.5-9b-pruned", "qwen3.5-9b", "qwen3.5-4b-fused", "qwen3.5-4b", "qwen3.5-4b-pruned"],
+  "triggers": ["整理", "整理文件", "归类", "分类", "organize", "收拾桌面", "organize files", "sort files", "cleanup desktop"],
+  "actions": [
+    { "id": "files.organize", "label": "智能分类整理所选文件", "risk": "confirm" },
+    { "id": "files.organize.undo", "label": "撤销最近一次文件整理", "risk": "safe" }
+  ]
+}

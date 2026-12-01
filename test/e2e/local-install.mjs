@@ -124,18 +124,17 @@ try {
   await check('download entry lives in advanced settings and stays out of the compact view', async () => {
     const state=await cardState();
     assert.equal(state.advanced,false); assert.equal(state.downloads,false); assert.equal(state.nested,true);
-    assert.deepEqual(state.choices,['qwen3.5-0.8b','qwen3.5-4b']); assert.equal(state.overflow,false);
+    assert.ok(state.choices.includes('qwen3.5-4b') && state.choices.includes('qwen2.5-vl-3b') && state.choices.includes('ui-tars-1.5-7b'));
+    assert.equal(state.overflow,false);
   });
-  await check('advanced downloads remain visible when both bundled models are installed', async () => {
+  await check('advanced downloads remain visible when bundled 4B model is installed', async () => {
     await ui("document.getElementById('advancedSettings').open=true;document.documentElement.style.scrollBehavior='auto';document.getElementById('modeldownloads').scrollIntoView({behavior:'instant',block:'start'});true");
     const state=await cardState(); assert.equal(state.downloads,true); assert.equal(state.disabled,true);
     assert.equal(state.usage,'qwen3.5-4b'); assert.equal(state.overflow,false);
-    await setSelect('downloadmodel','qwen3.5-0.8b');
-    assert.equal((await cardState()).disabled,true);
   });
   await check('successful install IPC reuses bundled files and preserves the saved model and mode', async () => {
     await evaluate("__zhidian.runtime.fetchImpl=async()=>{throw new Error('Unexpected network access with complete bundle')};true");
-    const result=await ui("window.zhidian.settings.install({modelId:'qwen3.5-0.8b',source:'huggingface'})");
+    const result=await ui("window.zhidian.settings.install({modelId:'qwen3.5-4b',source:'huggingface'})");
     assert.equal(result.ok,true,result.error);
     assert.deepEqual(await evaluate("({id:__zhidian.settings.load().local.modelId,mode:__zhidian.settings.load().local.mode})"),{id:'qwen3.5-4b',mode:'managed'});
     assert.equal((await cardState()).downloads,true);
@@ -160,7 +159,7 @@ try {
   // Simulate the lightweight distribution in the isolated test process. No real bundle files
   // or user settings are removed. All subsequent fetches use the explicit local fixture below.
   await evaluate(`(() => {
-    const r=__zhidian.runtime; r.bundleDir=null; r.hardware.recommended='qwen3.5-0.8b';
+    const r=__zhidian.runtime; r.bundleDir=null; r.hardware.recommended='qwen2.5-vl-3b';
     globalThis.__downloadMode='hold';globalThis.__downloadCalls=[];
     r.fetchImpl=async(url,{signal,headers})=>{
       __downloadCalls.push({url,range:headers?.Range||''});
@@ -174,7 +173,7 @@ try {
     r.emit('change');return true;
   })()`);
   await waitFor(()=>ui("!document.getElementById('install').disabled"),'missing-model install button');
-  await check('lightweight package offers both model downloads inside advanced settings', async () => {
+  await check('lightweight package offers model downloads inside advanced settings', async () => {
     const st=await evaluate('__zhidian.runtime.status()');
     assert.equal(st.runtimeInstalled,false); assert.deepEqual(st.installedModels,[]);
     const state=await cardState();assert.equal(state.downloads,true);assert.equal(state.disabled,false);
@@ -182,7 +181,7 @@ try {
     await ui("document.documentElement.style.scrollBehavior='auto';document.getElementById('modeldownloads').scrollIntoView({behavior:'instant',block:'start'});true");
     await capture('downloads-available.png',true);
   });
-  await check('download starts the selected 4B model despite the automatic 0.8B recommendation', async () => {
+  await check('download starts the selected 4B model despite the automatic 3B recommendation', async () => {
     await ui("document.getElementById('install').click();true");
     await waitFor(()=>evaluate("__zhidian.runtime.installing?.progress.steps.some(s=>s.received>0)"),'download progress');
     const state=await cardState();assert.equal(state.disabled,true);assert.equal(state.progress,true);assert.equal(state.cancel,true);

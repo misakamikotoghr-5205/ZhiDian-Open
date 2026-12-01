@@ -5,6 +5,12 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional existing or draft release tag to attach Lite installers to (e.g. v1.0.0)'
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: desktop-installers-${{ github.ref }}
@@ -40,7 +46,7 @@ jobs:
           ELECTRON_OVERRIDE_DIST_PATH: '${{ runner.temp }}/electron-not-used-by-node-tests'
       - name: Build native installer and portable archive
         run: node build/package-desktop.mjs
-      - name: Check packaged Electron architecture
+      - name: Check packaged Electron architecture and Lite exclusions
         shell: bash
         env:
           EXPECT_ARCH: '${{ matrix.arch }}'
@@ -48,11 +54,18 @@ jobs:
           version=$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')
           if [[ "${{ matrix.platform }}" == 'macos' ]]; then
             executable="dist/desktop-builds/Zhidian-darwin-$EXPECT_ARCH/Zhidian.app/Contents/MacOS/Zhidian"
+            app_dir="dist/desktop-builds/Zhidian-darwin-$EXPECT_ARCH/Zhidian.app/Contents/Resources/app"
           else
             executable="dist/desktop-builds/Zhidian-linux-$EXPECT_ARCH/Zhidian"
+            app_dir="dist/desktop-builds/Zhidian-linux-$EXPECT_ARCH/resources/app"
             dpkg-deb --contents "dist/installers/Zhidian-v$version-linux-$EXPECT_ARCH-lite.deb" | grep -F 'usr/share/applications/zhidian.desktop'
           fi
           test -x "$executable"
+          test ! -e "$app_dir/HANDOFF_RELEASE_GUIDE.md"
+          if [ -n "$(find "$app_dir/models" -maxdepth 1 -name '*.gguf' 2>/dev/null)" ]; then
+            echo "::error::Lite desktop installer unexpectedly contains models/*.gguf"
+            exit 1
+          fi
           EXPECT_ARCH="$EXPECT_ARCH" ELECTRON_RUN_AS_NODE=1 "$executable" -e 'if (process.arch !== process.env.EXPECT_ARCH) process.exit(2); console.log("Electron", process.versions.electron, process.platform, process.arch)'
       - name: Upload installers to verification gate
         uses: actions/upload-artifact@v4
@@ -88,9 +101,9 @@ jobs:
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 12
 
   publish:
-    name: Publish installers to tagged GitHub Release
+    name: Attach verified Lite installers to Draft or existing GitHub Release
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -102,27 +115,33 @@ jobs:
           pattern: zhidian-installer-*
           path: release-assets
           merge-multiple: true
-      - name: Attach verified installers to version release
+      - name: Attach verified installers to Draft or existing version release
         shell: bash
         env:
           GH_TOKEN: '${{ github.token }}'
           GH_REPO: '${{ github.repository }}'
+          INPUT_TAG: '${{ inputs.tag }}'
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_TAG" ]]; then
+            tag="$INPUT_TAG"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
           expected_tag="v$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           if [[ "$tag" != "$expected_tag" ]]; then
-            echo "::error::Ref $tag does not match package.json version $expected_tag"
+            echo "::error::Target tag $tag does not match package.json version $expected_tag"
             exit 1
           fi
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title "指点 ZhiDian $tag" --notes-file docs/releases/desktop-installers.md
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "指点 ZhiDian $tag" --notes-file docs/releases/desktop-installers.md
           fi
           gh release upload "$tag" release-assets/* --clobber
           notes=$(mktemp)
+          trap 'rm -f "$notes" "$notes.new"' EXIT
           gh release view "$tag" --json body --jq .body > "$notes"
           if ! grep -Fq 'macOS/Linux Lite installers' "$notes"; then
             { cat "$notes"; printf '\n\n---\n\n'; cat docs/releases/desktop-installers.md; } > "$notes.new"
             gh release edit "$tag" --notes-file "$notes.new"
           fi
-          gh release view "$tag" --json url,assets --jq '{url: .url, files: [.assets[].name]}'
+          gh release view "$tag" --json url,isDraft,assets --jq '{url: .url, isDraft: .isDraft, files: [.assets[].name]}'

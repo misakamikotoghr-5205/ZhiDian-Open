@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createDesktopBridge, WINDOWS_DESKTOP_HELPER, MAC_DESKTOP_HELPER } from '../src/main/context/desktop.js';
+import { WINDOWS_LAYERS_AND_CU_HELPER } from '../src/main/context/windows-layers.js';
 import { powershellPath } from '../src/main/context/watch.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zhidian-context-test-'));
@@ -140,4 +141,111 @@ test('Windows helper parses with the system PowerShell parser', { skip: process.
 
 test('macOS helper is valid JavaScript before its native API calls', () => {
   assert.doesNotThrow(() => new Function(MAC_DESKTOP_HELPER));
+});
+
+test('executeComputerUse resolves UIA runtimeId and processStamp server-side without leaking private descriptors', async () => {
+  const { bridge, calls } = fixture();
+  const snapshot = await bridge.captureContext({ includeControls: true });
+  assert.equal(calls[0].request.includeControls, true);
+  // Private descriptor fields never leak into snapshot
+  assert.equal(snapshot.controls[0].runtimeId, undefined);
+  assert.equal(snapshot.controls[0]._runtimeId, undefined);
+
+  // Even without passing snapshot (e.g. after forceIdle clears state.fileSnapshot), bridge resolves runtimeId & processStamp by windowId:pid
+  const res = await bridge.executeComputerUse(
+    { windowId: '123456', pid: 300, title: 'Report.docx - Word' },
+    { kind: 'uia_invoke', controlId: 'c1', runtimeId: '' },
+  );
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].request.mode, 'computer-use');
+  assert.equal(calls[1].request.command.runtimeId, '42,123456,7');
+  assert.equal(calls[1].request.target.processStamp, '638900000000000000');
+
+  // Unsupported UIA action or unknown controlId fails closed without invoking OS helper
+  const badAction = await bridge.executeComputerUse(
+    { windowId: '123456', pid: 300 },
+    { kind: 'uia_setvalue', controlId: 'c1', text: 'nope' },
+    { snapshot },
+  );
+  assert.equal(badAction.ok, false);
+  const badCtrl = await bridge.executeComputerUse(
+    { windowId: '123456', pid: 300 },
+    { kind: 'uia_invoke', controlId: 'c999' },
+    { snapshot },
+  );
+  assert.equal(badCtrl.ok, false);
+  assert.equal(calls.length, 2);
+
+  // captureLayers caches _processStamp privately without leaking it to returned layer objects
+  const layerCalls = [];
+  const layerBridge = createDesktopBridge({
+    platform: 'win32',
+    now: () => 2000,
+    request: async (_platform, req) => {
+      layerCalls.push(structuredClone(req));
+      if (req.mode === 'layers') {
+        return {
+          layers: [{
+            hwnd: '777', windowId: '777', pid: 888, app: 'Notepad', title: 'notes.txt',
+            bounds: { x: 0, y: 0, w: 600, h: 400 }, _processStamp: '638900000000000999',
+          }],
+        };
+      }
+      return { ok: true, engine: 'sendinput', message: 'ok' };
+    },
+  });
+  const layers = await layerBridge.captureLayers();
+  assert.equal(layers.length, 1);
+  assert.equal('_processStamp' in layers[0], false);
+  assert.equal(JSON.stringify(layers).includes('638900000000000999'), false);
+  const clickRes = await layerBridge.executeComputerUse({ windowId: '777', pid: 888 }, { kind: 'mouse_click', x: 100, y: 100 });
+  assert.equal(clickRes.ok, true);
+  assert.equal(layerCalls[1].target.processStamp, '638900000000000999');
+});
+
+test('WINDOWS_LAYERS_AND_CU_HELPER enforces foreground, Process-Stamp, cloaked/iconic, drag bounds, try/finally release & strict Parse-Vk', () => {
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /GetForegroundWindow\(\)/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /GetAncestor\(IntPtr hWnd, uint gaFlags\)/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /Process-Stamp \$ownerPid/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /IsIconic\(\$hwnd\)/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /GetCloaked\(\$hwnd\)/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /\$el -is \[System\.Windows\.Automation\.AutomationElement\]/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /\$tx -lt \$winRect\.Left -or \$tx -gt \$winRect\.Right -or \$ty -lt \$winRect\.Top -or \$ty -gt \$winRect\.Bottom/);
+  assert.match(WINDOWS_LAYERS_AND_CU_HELPER, /\$u -match '\^\[A-Z0-9\]\$'/);
+  // Both mouse_drag and key_hotkey wrap release in try/finally
+  const finallyMatches = WINDOWS_LAYERS_AND_CU_HELPER.match(/\}\s*finally\s*\{/g) || [];
+  assert.ok(finallyMatches.length >= 2, `expected try/finally in both mouse_drag and key_hotkey, found ${finallyMatches.length}`);
+
+  if (process.platform === 'win32') {
+    const parseVkBlock = WINDOWS_LAYERS_AND_CU_HELPER.slice(
+      WINDOWS_LAYERS_AND_CU_HELPER.indexOf('function Parse-Vk('),
+      WINDOWS_LAYERS_AND_CU_HELPER.indexOf('function Execute-ComputerUse('),
+    );
+    const probe = `${parseVkBlock}
+      $out = @{
+        dot = (Parse-Vk '.')
+        lbrack = (Parse-Vk '[')
+        bslash = (Parse-Vk '\\')
+        under = (Parse-Vk '_')
+        ctrlChar = (Parse-Vk ([string][char]0x11))
+        a = (Parse-Vk 'a')
+        nine = (Parse-Vk '9')
+        f4 = (Parse-Vk 'F4')
+        ctrl = (Parse-Vk 'Ctrl')
+      }
+      $out | ConvertTo-Json -Compress
+    `;
+    const raw = execFileSync(powershellPath(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', probe], { encoding: 'utf8', timeout: 15000 });
+    const parsed = JSON.parse(raw.trim());
+    assert.equal(parsed.dot, 0);
+    assert.equal(parsed.lbrack, 0);
+    assert.equal(parsed.bslash, 0);
+    assert.equal(parsed.under, 0);
+    assert.equal(parsed.ctrlChar, 0);
+    assert.equal(parsed.a, 0x41);
+    assert.equal(parsed.nine, 0x39);
+    assert.equal(parsed.f4, 0x73);
+    assert.equal(parsed.ctrl, 0x11);
+  }
 });

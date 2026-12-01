@@ -140,7 +140,7 @@ export function readText(file) {
 async function sheetToHtml(file, ext, title, options) {
   let sheets;
   if (ext === '.xlsx') {
-    const all = await readXlsx(fs.readFileSync(file));
+    const all = await readXlsx(fs.readFileSync(file), { formatPercent: true });
     sheets = all.filter((s) => !s.hidden).map((s) => ({ name: s.name, ...fitTable(s.rows) })).filter((s) => s.rows.length);
     if (!sheets.length) throw new Error('这个工作簿里没有数据');
   } else {

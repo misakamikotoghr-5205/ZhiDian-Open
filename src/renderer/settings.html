@@ -10,28 +10,48 @@
 <div class="app-shell">
 
 <div class="workspace">
-<header class="page-header"><div><h1>指点</h1><p>按 F8，框住文件，选择操作。</p></div><small id="ver"></small></header>
+<header class="page-header"><div><h1>指点 v1.0</h1><p>F8 识图层进程 · 框选文件自动整理 · 运行文档自动归档 · AI 修图</p></div><div class="header-meta"><label class="lang-switch" for="uilang"><span class="lang-lbl">界面语言</span><select id="uilang"><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><small id="ver"></small></div></header>
 <main>
   <section class="basic-settings">
     <p id="basicstatus" class="note" role="status"></p>
-    <label class="check voice-enable"><input type="checkbox" id="venabled"><span><b>语音输入</b><small>把说的话放进输入框，由你发送。</small></span></label>
-    <p id="basicvoicehint" class="note"></p>
-    <button id="try" class="primary" type="button">框选文件 <span>↗</span></button>
+    <label class="check"><input type="checkbox" id="archiveenabled_quick"><span><b>运行文件结束后自动归档</b><small>关闭文档后倒计时 8 秒归档并支持撤回（默认关闭，勾选开启）。</small></span></label>
+    <button id="try" class="primary" type="button">按 F8 框选文件 / 识别图层 <span>↗</span></button>
   </section>
   <details id="advancedSettings"><summary>高级设置</summary>
   <nav class="advanced-nav" aria-label="高级设置分类">
-    <button class="nav-item" data-section="local">本地模型</button><button class="nav-item" data-section="voice">语音服务</button><button class="nav-item" data-section="options">文档样式</button><button class="nav-item" data-section="cloud">API</button><button class="nav-item" data-section="hotkeys">快捷键</button>
+    <button class="nav-item" data-section="local">本地模型</button>
+    <button class="nav-item" data-section="image-models">图片模型</button>
+    <button class="nav-item" data-section="archive">自动归档</button>
+    <button class="nav-item" data-section="skills">Skills</button>
+    <button class="nav-item" data-section="options">工作流</button>
+    <button class="nav-item" data-section="cloud">API</button>
+    <button class="nav-item" data-section="hotkeys">快捷键</button>
+    <button class="nav-item" data-section="mcp">MCP</button>
   </nav>
+
   <section id="sec-local">
-    <p class="eyebrow">LOCAL INTELLIGENCE</p>
-    <h2>本地模型 <span id="lstate" class="pill"></span></h2>
-    <p class="note">默认依据可用内存自动选择。手动指定后优先使用你的选择，保存目录不会覆盖模型选择。</p>
-    <label class="grow" for="modelchoice">使用模型<select id="modelchoice"><option value="">自动选择（根据内存余量）</option><option value="qwen3.5-0.8b">小模型 · Qwen3.5-0.8B</option><option value="qwen3.5-4b">大模型 · Qwen3.5-4B</option></select></label>
+    <p class="eyebrow">LOCAL VISION &amp; COMPUTER USE</p>
+    <h2>本地模型与进程操控 <span id="lstate" class="pill"></span></h2>
+    <p class="note">已移除冗余旧 0.8B 权重；支持基础档 Qwen3.5-4B、高级档 Qwen3.5-9B、零外挂 LoRA 融合单文件版（4B-Fused / 9B-Fused）与 Colab 裁剪瘦身版，以及开源 Computer-Use 专精模型 UI-TARS-1.5-7B / Qwen2.5-VL 按需下载。</p>
+    <label class="grow" for="modelchoice">使用模型<select id="modelchoice"></select></label>
     <p class="note" id="modelselection" role="status"></p>
-    <p class="note" id="loadedmodelpath" style="overflow-wrap:anywhere"></p>
+    <p class="note" id="loadedmodelpath"></p>
+    <div class="connection-card">
+      <h3>Computer Use 进程交互安全边界</h3>
+      <div class="row">
+        <label class="grow">默认交互模式
+          <select id="cumode">
+            <option value="confirm">单步可视化预览确认（推荐 · AI 副光标标出落点后执行）</option>
+            <option value="autonomous">允许连续自主操控（支持 Esc 与移鼠急停）</option>
+          </select>
+        </label>
+        <label>自主步数上限 <input id="cumaxsteps" type="number" min="1" max="20" value="8"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="cupreferuia"> 优先走 Windows UIA / Office COM，无控件时回退至安全边界内 SendInput 鼠标键盘</label>
+    </div>
     <div class="connection-card local-directory" aria-labelledby="localdirheading">
       <h3 id="localdirheading">模型与运行时目录</h3>
-      <p class="note" id="localdirhelp">模型、视觉投影器、运行时及下载缓存都保存在这里，可选择其他磁盘。</p>
+      <p class="note" id="localdirhelp">模型、视觉投影器、运行时、LoRA 适配器及 ONNX 图片模型均保存在此目录，可选择其他磁盘。</p>
       <div class="row">
         <label class="grow" for="localdir">安装目录<input id="localdir" type="text" spellcheck="false" autocomplete="off" placeholder="选择文件夹或输入完整路径" aria-describedby="localdirhelp localdirnote localdirout"></label>
         <button id="choosedir" type="button">选择文件夹…</button>
@@ -42,12 +62,12 @@
         <button id="opendir" type="button">打开当前目录</button>
       </div>
       <p class="note" id="localdireffective"></p>
-      <p class="note" id="localdirnote">保存后立即生效，不搬移已有文件。可选择直接放有 GGUF 模型的文件夹，也可选择包含 models 子文件夹的上级目录；模型和视觉投影器都需要完整。</p>
+      <p class="note" id="localdirnote">保存后立即生效，不搬移已有文件。Colab 训练生成的 4B / 9B 裁剪版、融合单文件版权重与 LoRA（GGUF）直接放入该目录下的 models/ 即可自动加载。</p>
       <p class="note" id="localdirout" role="status" aria-live="polite" hidden></p>
     </div>
     <div id="modeldownloads" class="connection-card" aria-labelledby="downloadheading">
-    <h3 id="downloadheading">下载模型</h3>
-    <p class="note">没有内置模型或需要另一档模型时，可在这里下载。此入口始终保留在高级设置中。</p>
+    <h3 id="downloadheading">按需下载视觉 / Computer Use 模型</h3>
+    <p class="note">所有远程权重均锁定官方提交与 SHA-256 校验，可随时切换国内镜像源。</p>
     <label class="grow" for="downloadmodel">要下载的模型<select id="downloadmodel"></select></label>
     <div class="row">
       <label>下载源
@@ -78,11 +98,60 @@
       </div>
       <div class="row"><label class="grow">服务中的模型<select id="extmodels"><option value="">先读取模型列表，也可以手动填写模型名</option></select></label></div>
       <p id="probeout" class="note" role="status"></p>
-      <p class="hint-box">已有 8B 模型可以直接使用，无需重复下载。纯文字模型用于翻译、润色与文档问答；截图问答需要视觉模型。先在 Ollama 或 LM Studio 中启动服务。</p>
-      <div class="row">
-        <p class="note grow" id="ldir"></p>
-      </div>
+      <div class="row"><p class="note grow" id="ldir"></p></div>
     </details>
+  </section>
+
+  <section id="sec-image-models">
+    <p class="eyebrow">LOCAL ONNX IMAGE STUDIO</p>
+    <h2>本地图片处理模型</h2>
+    <p class="note">轻量端侧 ONNX 模型（CPU / DirectML / CoreML 通用，单模型 44–208 MB），支持离线智能抠图、4× 高清超分与去水印修复。</p>
+    <div class="row">
+      <label>下载源
+        <select id="imgsource">
+          <option value="huggingface">Hugging Face</option>
+          <option value="hfmirror">hf-mirror（国内镜像）</option>
+          <option value="modelscope">ModelScope 魔搭</option>
+        </select>
+      </label>
+    </div>
+    <div id="imgprogress" hidden></div>
+    <p id="imgerror" class="error" role="status" hidden></p>
+    <div id="imgmodellist" class="profile-list"></div>
+  </section>
+
+  <section id="sec-archive">
+    <p class="eyebrow">ACTIVE FILE CLASSIFIER &amp; AUTO-ARCHIVE</p>
+    <h2>运行文件识别与自动归档 <span id="archivestate" class="pill"></span></h2>
+    <p class="note">实时监测 Office / WPS / PDF / 编辑器正在打开的真实文档，自动排除系统与临时锁文件；开启自动归档后，文件关闭且句柄释放时弹出倒计时提示条并支持一键撤回。</p>
+    <label class="check"><input type="checkbox" id="archiveenabled"> 开启文档关闭后自动归档（默认关闭；活动文档识别始终保持只读运行）</label>
+    <div class="connection-card">
+      <div class="row">
+        <label class="grow">归档根目录 <input id="archiveroot" type="text" spellcheck="false" placeholder="默认：文档/ZhiDian-Archive"></label>
+        <button id="archivepickdir" type="button">选择目录…</button>
+      </div>
+      <div class="row">
+        <label>关闭后倒计时（秒） <input id="archivecountdown" type="number" min="0" max="60" value="8"></label>
+        <label class="grow">忽略应用（逗号分隔） <input id="archiveignored" type="text" placeholder="例如：Code, notepad"></label>
+      </div>
+      <p class="note" id="archiveeffectivedir"></p>
+    </div>
+    <div class="connection-card">
+      <h3>当前正在运行的文档</h3>
+      <div id="activefilelist" class="profile-list"></div>
+    </div>
+    <div class="connection-card">
+      <h3>最近归档记录（支持一键撤回）</h3>
+      <div id="archivehistorylist" class="profile-list"></div>
+    </div>
+  </section>
+
+  <section id="sec-skills">
+    <p class="eyebrow">MODULAR SKILLS REGISTRY</p>
+    <h2>开源 Skills 技能包管理</h2>
+    <p class="note">采用标准 skills/&lt;id&gt;/SKILL.md + skill.json 规范，同时暴露给内置 Agent、浮窗动作与本地 MCP Server。</p>
+    <div id="skillslist" class="profile-list"></div>
+    <p id="skillerror" class="error" role="status" hidden></p>
   </section>
 
   <section id="sec-cloud">
@@ -128,36 +197,6 @@
     </div>
   </section>
 
-  <section id="sec-voice">
-    <p class="eyebrow">VOICE INPUT</p>
-    <h2>语音输入 <span id="vstate" class="pill"></span></h2>
-    <p class="note">把说的话转成文字，再决定是否发送。可以连接云端语音 API，也可以使用你自己的本机语音识别服务。</p>
-    
-    <div class="connection-card voice-connection">
-      <div class="connection-head"><h3>语音识别服务</h3><span class="note">配置自动保存，密钥单独保存</span></div>
-      <div class="row"><label class="grow">服务预设<select id="vpreset"></select></label></div>
-      <div class="row"><label class="grow">服务地址<input id="vurl" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="例如 http://127.0.0.1:8000/v1" aria-describedby="vurlnote"></label></div>
-      <p id="vurlnote" class="note">填写 OpenAI 兼容音频转写 API 的根地址，通常以 <code>/v1</code> 结尾，不包含 <code>/audio/transcriptions</code>。</p>
-      <div class="row"><label class="grow">语音模型<input id="vmodel" type="text" spellcheck="false" autocomplete="off" placeholder="服务实际提供的语音识别模型名"></label><label class="voice-language">识别语言<input id="vlanguage" type="text" spellcheck="false" autocomplete="off" list="voicelanguages" placeholder="留空自动识别，如 zh / en" maxlength="3"></label><datalist id="voicelanguages"><option value="zh">中文</option><option value="en">英语</option><option value="ja">日语</option><option value="ko">韩语</option><option value="fr">法语</option><option value="de">德语</option></datalist></div>
-      <div class="row"><label class="grow">语音服务密钥<input id="vkey" type="password" autocomplete="off" spellcheck="false" aria-describedby="vkeynote"></label><button id="vkeysave" type="button">保存密钥</button><button id="vkeydelete" type="button" hidden>清除密钥</button></div>
-      <p id="vkeynote" class="note"></p>
-      <p id="vproblem" class="error" role="alert" hidden></p>
-      <p id="vout" class="note" role="status" aria-live="polite"></p>
-    </div>
-    <div class="voice-destination" aria-live="polite"><span class="voice-destination-label">录音处理位置</span><strong id="vwherehost"></strong><p id="vwherehint"></p></div>
-    <div class="voice-steps" aria-label="语音输入使用方法">
-      <div><span>1</span><b>开始说话</b><p>点击麦克风开始，再点一次停止；也可以按住说话，松开结束。</p></div>
-      <div><span>2</span><b>检查转写文字</b><p>识别结果先放进输入框，你可以修改和补充。</p></div>
-      <div><span>3</span><b>由你发送</b><p>确认内容后再发送给聊天模型，不会自动提问。</p></div>
-    </div>
-    <p id="vlimit" class="note"></p>
-    <details id="vlocalhelp" class="connection-card">
-      <summary>连接本机语音识别服务</summary>
-      <ol class="voice-help"><li>先启动一个提供 OpenAI 兼容 <code>/audio/transcriptions</code> 接口的本地语音识别服务，例如兼容该接口的 Whisper 服务。</li><li>选择“本地 OpenAI 兼容服务”预设，按服务实际配置填写地址与语音模型名；不需要认证的本机服务可以不填密钥。</li><li>启用后，在提问框点击麦克风试说一句，先检查转写文字。音频使用 16 kHz 单声道 PCM WAV 格式。</li></ol>
-      <p class="hint-box">已有的 8B 聊天模型负责对话，不等于语音识别模型。仅启动 Ollama / LM Studio 的聊天服务不能完成语音转写；这里需要单独提供音频转写接口。</p>
-    </details>
-  </section>
-
   <section id="sec-hotkeys">
     <h2>热键</h2>
     <div class="row">
@@ -167,7 +206,7 @@
       <span id="hk2s" class="pill"></span>
       <button id="hksave">保存</button>
     </div>
-    <p class="note">点击输入框后<b>直接按下键盘组合键</b>即可自动录制（按 <code>Backspace</code> 清空，<code>Esc</code> 取消）。截图模式：左键点击截图，左键拖拽框选，右键或 <code>Esc</code> 取消截图；滚轮或 <code>[</code> <code>]</code> 换范围，<code>Ctrl+C</code> 复制截图。</p>
+    <p class="note">点击输入框后<b>直接按下键盘组合键</b>即可自动录制（按 <code>Backspace</code> 清空，<code>Esc</code> 取消）。截图模式：左键点击截图，左键拖拽框选，在画布空白处右键或按 <code>Esc</code> 取消截图（面板与输入框内右键保留系统粘贴菜单）；滚轮或 <code>[</code> <code>]</code> 换范围，<code>Ctrl+C</code> 复制截图。</p>
   </section>
 
   <section id="sec-permission" hidden>
@@ -183,7 +222,7 @@
     <label class="check"><input type="checkbox" id="naturalwheel"> 反转滚轮调节吸附范围的方向（适配触控板自然滚动）</label>
     <label class="check"><input type="checkbox" id="wiggle"> 快速左右晃动鼠标也能开始指向（默认关闭，避免误触）</label>
     <label class="check"><input type="checkbox" id="launchlogin"> 开机自动启动 指点</label>
-    <label class="check"><input type="checkbox" id="ambient"> 选中文件或文字时，在鼠标旁提示可以做什么（合并 PDF、做成 PPT、转格式、自动排版）</label>
+    <label class="check"><input type="checkbox" id="ambient"> 选中文件或文字时，在鼠标旁提示可以做什么（智能整理、合并 PDF、做成 PPT、AI 修图）</label>
     <label class="check subcheck" id="compactwrap"><input type="checkbox" id="compact"> 先显示轻量微图标，鼠标移上去再展开操作面板（防打扰，推荐）</label>
     <p class="note" id="ambientnote"></p>
     <div class="row">
@@ -208,7 +247,7 @@
       <button type="button" class="chipbtn" data-ignore="Terminal, iTerm2, Warp, WindowsTerminal, wt, pwsh">+ 终端</button>
     </div>
     <div id="dropzone">
-      <div class="dz-text"><b>手动选择文件（备用）</b>即可合并 PDF、拆分页、旋转压缩、转格式或做成 PPT</div>
+      <div class="dz-text"><b>手动选择文件（备用）</b>即可智能整理、AI 抠图/超分、合并 PDF 或做成 PPT</div>
       <div class="dz-btns">
         <button id="pickfiles" type="button">选择文件…</button>
         <button id="actclip" type="button">处理剪贴板文字 / 图片</button>
@@ -217,9 +256,9 @@
     <p class="note" id="dropout" hidden></p>
   </section>
 
-  <section id="sec-mcp" hidden>
+  <section id="sec-mcp">
     <p class="eyebrow">CONNECT YOUR TOOLS</p><h2>MCP 集成 <span id="mcpstate" class="pill"></span></h2>
-    <p class="note">支持标准 MCP 的 AI 客户端都可以连接指点，读取已固定的截图、查看当前选择，并调用本地办公动作。连接期间保持指点运行；读取和操作会在桌面上提示。</p>
+    <p class="note">支持标准 MCP 的 AI 客户端都可以连接指点，读取已固定的截图、识别图层进程、查询运行文件归档与调用 Skills。</p>
     <div class="row"><label class="grow">选择客户端<select id="mcpclient"></select></label></div><p class="note" id="mcphelp"></p>
     <div class="code"><pre id="mcpconfig"></pre><button data-copy="mcpconfig">复制配置</button></div>
     <details><summary>Claude Code 命令与 Claude Desktop 兼容配置</summary>

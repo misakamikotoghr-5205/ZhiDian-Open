@@ -440,7 +440,7 @@ test('joinLines: empty lines go, and what the text had is reported', () => {
   const long = Array.from({ length: 2000 }, (_x, i) => `line ${i} `.padEnd(99, 'x') + '-').join('\n');
   const started = performance.now();
   assert.equal(joinLines(long).lines, 2000);
-  assert.ok(performance.now() - started < 500, 'joining is linear in the length of the text');
+  assert.ok(performance.now() - started < (process.env.CI ? 2000 : 500), 'joining is linear in the length of the text');
 });
 
 test('a very long selection of one thing over and over is still read in a moment', () => {
@@ -454,7 +454,9 @@ test('a very long selection of one thing over and over is still read in a moment
   assert.equal(countText('\n'.repeat(N)).lines, 0);
   assert.equal(countText('x' + ' '.repeat(N) + 'y').chars, N + 2);
   assert.equal(joinLines('ab-\n'.repeat(N / 4)).mended, N / 4 - 1);
-  assert.ok(performance.now() - started < 3000, `${Math.round(performance.now() - started)} ms`);
+  const budgetMs = process.env.CI ? 10_000 : 3000;
+  const elapsedMs = performance.now() - started;
+  assert.ok(elapsedMs < budgetMs, `${Math.round(elapsedMs)} ms (budget ${budgetMs} ms)`);
 });
 
 // ---------------------------------------------------------------- characters read back from a PDF

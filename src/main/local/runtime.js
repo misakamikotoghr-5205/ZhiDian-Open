@@ -10,8 +10,50 @@ import crypto from 'node:crypto';
 import { MODELS, RUNTIME, SOURCES, getModel, localName, modelBytes, runtimeAsset } from './catalog.js';
 import { download, sha256File } from './download.js';
 import { hardwareProfile } from './hardware.js';
+import { getModelBudgets } from '../../core/model-budgets.js';
 
 const exe = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server';
+
+const BLOCKED_EXTRA_VALUE_FLAGS = new Set(['--host', '--port', '--api-key', '--api-key-file', '--webui-config', '--webui-config-file']);
+const BLOCKED_EXTRA_BOOL_FLAGS = new Set(['--webui', '--webui-mcp-proxy']);
+
+/** Validate optional GitHub release mirror prefix (empty / 'direct' -> direct GitHub; otherwise strict https://). */
+export function normalizeGhMirror(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'direct') return '';
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('GitHub 镜像地址无效，仅支持 https:// 开头或留空直连。');
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+    throw new Error('GitHub 镜像地址仅支持 https:// 协议。');
+  }
+  return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+}
+
+/** Strip security-critical flags (--host, --port, --api-key, --webui) from user extraArgs. */
+export function sanitizeExtraArgs(extraArgs) {
+  if (!Array.isArray(extraArgs)) return [];
+  const out = [];
+  for (let i = 0; i < extraArgs.length; i++) {
+    const raw = extraArgs[i];
+    if (typeof raw !== 'string' || !raw || raw.includes('\0')) continue;
+    const lower = raw.toLowerCase();
+    const eqIdx = lower.indexOf('=');
+    const flag = eqIdx >= 0 ? lower.slice(0, eqIdx) : lower;
+    if (BLOCKED_EXTRA_VALUE_FLAGS.has(flag)) {
+      if (eqIdx < 0 && i + 1 < extraArgs.length) i++;
+      continue;
+    }
+    if (BLOCKED_EXTRA_BOOL_FLAGS.has(flag)) {
+      continue;
+    }
+    out.push(raw);
+  }
+  return out;
+}
 
 function findBinary(dir, depth = 0) {
   if (!fs.existsSync(dir) || depth > 3) return null;
@@ -52,13 +94,14 @@ export class LocalRuntime extends EventEmitter {
    * @param {() => object} o.getConfig    returns settings.local
    * @param {typeof fetch} [o.fetchImpl]
    */
-  constructor({ baseDir, getConfig, fetchImpl, bundleDir, resources }) {
+  constructor({ baseDir, getConfig, fetchImpl, bundleDir, resources, spawnImpl = spawn }) {
     super();
     this.baseDir = baseDir;
     this.bundleDir = bundleDir; // read in place; never copy bundled model weights into userData
     this.hardware = hardwareProfile(resources);
     this.getConfig = getConfig;
     this.fetchImpl = fetchImpl;
+    this.spawnImpl = spawnImpl;
     this.child = null;
     this.server = { state: 'stopped', port: 0, key: '', error: '', modelId: '', startedMs: 0 };
     this.logTail = [];
@@ -110,7 +153,13 @@ export class LocalRuntime extends EventEmitter {
   }
 
   fileMatches(file, info) {
-    try { return fs.statSync(file).isFile() && fs.statSync(file).size === info.size; } catch { return false; }
+    try {
+      const st = fs.statSync(file);
+      if (!st.isFile()) return false;
+      return info.size > 0 ? st.size === info.size : st.size > 1024 * 1024;
+    } catch {
+      return false;
+    }
   }
 
   modelInstalled(model) {
@@ -123,36 +172,87 @@ export class LocalRuntime extends EventEmitter {
     return MODELS.filter((m) => this.modelInstalled(m)).map((m) => m.id);
   }
 
-  /** Explicit preferences win; only automatic selection uses the session's memory budget. */
+  /** Explicit preferences win; automatic mode prefers installed pruned/recommended/primary models. */
   activeModel() {
     const explicit = getModel(this.getConfig().modelId);
     if (explicit) return this.modelInstalled(explicit) ? explicit : null;
-    const wanted = getModel(this.hardware.recommended);
-    if (wanted && this.modelInstalled(wanted)) return wanted;
-    const small = MODELS[0];
-    return this.modelInstalled(small) ? small : null;
+    const order = [
+      this.hardware.recommended,
+      'qwen3.5-4b-fused',
+      'qwen3.5-4b-pruned',
+      'qwen3.5-4b',
+      'qwen3.5-9b-fused',
+      'qwen3.5-9b-pruned',
+      'qwen3.5-9b',
+      'qwen2.5-vl-3b',
+      'ui-tars-1.5-7b',
+      'qwen2.5-vl-7b',
+    ];
+    for (const id of order) {
+      const m = getModel(id);
+      if (m && this.modelInstalled(m)) return m;
+    }
+    return null;
   }
 
   tier() {
-    return this.activeModel()?.id === 'qwen3.5-4b' ? 'large' : 'small';
+    const active = this.activeModel();
+    if (!active) return this.hardware?.tier ?? 'large';
+    return active.id === 'qwen2.5-vl-3b' ? 'small' : 'large';
+  }
+
+  modelTier() {
+    const active = this.activeModel();
+    if (!active) return this.hardware?.tier === 'small' ? 'small' : 'basic';
+    return getModelBudgets(active).modelTier;
+  }
+
+  budgets() {
+    const active = this.activeModel();
+    if (!active) return getModelBudgets(this.hardware?.tier === 'small' ? { tier: 'small' } : null);
+    return getModelBudgets(active);
   }
 
   ready() {
     return Boolean(this.binaryPath() && this.activeModel());
   }
 
-  /** Path of the pointer adapter for a model, if one is installed (bundled with the app or downloaded). */
-  adapterPath(model = this.activeModel()) {
-    if (!model || this.getConfig().adapter === 'off') return null;
-    // Office LoRA has a different response contract from the old pointer adapter.
-    const names = [model.officeAdapter, model.adapter].filter(Boolean);
-    const candidates = names.flatMap(name => [this.bundleDir && path.join(this.bundleDir, name), path.join(this.baseDir, 'models', name)]);
-    return candidates.find((p) => p && fs.existsSync(p)) ?? null;
+  /** Resolve installed LoRA adapters for a model (v0.6 modular computer-use & file-ops slots). */
+  adapterPaths(model = this.activeModel(), task = 'auto') {
+    if (!model || this.getConfig().adapter === 'off') return [];
+    const slotNames = [];
+    if (model.adapters) {
+      if (task === 'computer-use') slotNames.push(model.adapters.computerUse);
+      else if (task === 'file-ops') slotNames.push(model.adapters.fileOps);
+      else slotNames.push(model.adapters.computerUse, model.adapters.fileOps);
+    }
+    if (model.officeAdapter) slotNames.push(model.officeAdapter);
+    if (model.adapter) slotNames.push(model.adapter);
+    const found = [];
+    for (const name of [...new Set(slotNames.filter(Boolean))]) {
+      const candidates = [
+        this.bundleDir && path.join(this.bundleDir, name),
+        path.join(this.baseDir, 'models', name),
+        path.join(this.baseDir, name),
+      ];
+      const hit = candidates.find((p) => p && fs.existsSync(p) && fs.statSync(p).size > 0);
+      if (hit) found.push(hit);
+    }
+    return found;
   }
 
-  /** True when the running (or to-be-started) model has the adapter loaded: one-pass answers. */
+  /** Primary adapter path (backwards-compatible helper). */
+  adapterPath(model = this.activeModel(), task = 'auto') {
+    return this.adapterPaths(model, task)[0] ?? null;
+  }
+
+  /** True when the running (or to-be-started) model has a grounding/computer-use adapter loaded or fused natively. */
   pointerMode() {
-    return this.server.state === 'ready' ? this.server.pointerAdapter : Boolean(this.activeModel()?.adapter && path.basename(this.adapterPath() || '') === this.activeModel().adapter);
+    if (this.server.state === 'ready') return Boolean(this.server.pointerAdapter);
+    const active = this.activeModel();
+    if (active?.fusedCapabilities?.includes('computerUse')) return true;
+    const first = this.adapterPath(active, 'computer-use');
+    return Boolean(first && active?.adapters?.computerUse && path.basename(first) === active.adapters.computerUse);
   }
 
   status() {
@@ -161,6 +261,7 @@ export class LocalRuntime extends EventEmitter {
     const explicit = getModel(cfg.modelId);
     const active = this.activeModel();
     const modelPath = active ? this.modelPath(active, 'model') : null;
+    const bundledModels = MODELS.filter((m) => m.bundledDefault);
     return {
       mode: cfg.mode,
       runtimeInstalled: Boolean(this.binaryPath()),
@@ -174,13 +275,41 @@ export class LocalRuntime extends EventEmitter {
       selectionReason: explicit ? (active ? `手动指定 ${explicit.label}` : `手动指定的 ${explicit.label} 文件不完整，请检查模型目录；不会自动切换到其他模型。`) : this.hardware.reason,
       modelPath,
       recommended: this.hardware.recommended,
+      advancedRecommended: this.hardware.advancedRecommended,
+      computerUseRecommended: this.hardware.computerUseRecommended,
+      fusedRecommended: this.hardware.fusedRecommended,
       tier: this.tier(),
-      hardware: this.hardware,
-      bundled: Boolean(this.bundleDir && MODELS.every(m => m.files.every(f => this.fileMatches(path.join(this.bundleDir, localName(f)), f)))),
-      models: MODELS.map((m) => ({ id: m.id, label: m.label, blurb: m.blurb, ram: m.ram, bytes: modelBytes(m), installed: this.modelInstalled(m) })),
+      modelTier: this.modelTier(),
+      budgets: this.budgets(),
+      hardware: { ...this.hardware },
+      bundled: Boolean(this.bundleDir && bundledModels.length > 0 && bundledModels.every(m => m.files.every(f => this.fileMatches(path.join(this.bundleDir, localName(f)), f)))),
+      models: MODELS.map((m) => {
+        const b = getModelBudgets(m);
+        return {
+          id: m.id,
+          tier: m.tier ?? 'basic',
+          modelTier: b.modelTier,
+          label: m.label,
+          blurb: m.blurb,
+          role: m.role,
+          localOnly: Boolean(m.localOnly),
+          capabilities: [...(m.capabilities ?? [])],
+          fusedCapabilities: [...(m.fusedCapabilities ?? [])],
+          ram: m.ram,
+          bytes: modelBytes(m),
+          installed: this.modelInstalled(m),
+          passRate: m.passRate ?? null,
+          shortBadge: b.shortBadge,
+          contextChars: b.contextChars,
+          maxOutputTokens: b.maxOutputTokens,
+          evidenceBudget: b.evidenceBudget,
+          llamaCtx: b.llamaCtx,
+        };
+      }),
       sources: Object.entries(SOURCES).map(([id, s]) => ({ id, label: s.label })),
       server: { state: this.server.state, error: this.server.error, modelId: this.server.modelId, startedMs: this.server.startedMs },
       adapter: Boolean(this.adapterPath()),
+      adapters: this.adapterPaths().map((p) => path.basename(p)),
       installing: this.installing ? this.installing.progress : null,
       dir: this.baseDir,
       modelDir: this.modelDir(),
@@ -199,6 +328,7 @@ export class LocalRuntime extends EventEmitter {
     const cfg = this.getConfig();
     const model = modelId ? getModel(modelId) : getModel(cfg.modelId) ?? getModel(this.hardware.recommended);
     if (!model) throw new Error('没有找到这个模型，请重新选择要下载的模型。');
+    if (model.localOnly || !model.repo) throw new Error('该裁剪版权重需先通过 train/v06-colab 管线生成并放入模型目录，暂不支持在线直接下载。');
     const src = SOURCES[source] ?? SOURCES.huggingface;
     const useVariant = variant ?? cfg.variant;
     const asset = runtimeAsset(process.platform, process.arch, useVariant);
@@ -227,7 +357,7 @@ export class LocalRuntime extends EventEmitter {
       if (needRuntime) {
         const dir = this.runtimeDir(useVariant);
         const archive = path.join(this.baseDir, 'runtime', asset.name);
-        const base = String(cfg.ghMirror ?? '').trim();
+        const base = normalizeGhMirror(cfg.ghMirror);
         // The archive is a program this app will run: it is accepted only with the pinned size
         // and hash, whichever mirror it came through.
         await download({
@@ -378,22 +508,15 @@ export class LocalRuntime extends EventEmitter {
     return { baseUrl: `http://127.0.0.1:${this.server.port}/v1`, apiKey: this.server.key, model: this.server.modelId };
   }
 
-  async #start(cpuOnly, epoch) {
-    const cancelled = () => Object.assign(new Error('本地模型的启动被取消了'), { cancelled: true });
-    const bin = this.binaryPath();
-    const model = this.activeModel();
-    if (!bin || !model) throw new Error('本地模型还没有安装');
-    this.#kill();
-    const port = await freePort();
-    if (epoch !== this.epoch) throw cancelled();
-    const key = crypto.randomBytes(18).toString('hex');
-    const adapter = this.adapterPath(model);
-    const args = [
+  /** Build llama-server CLI arguments with model-adaptive context size (-c 8192 for 9B/7B, 4096 for 3B/4B). */
+  serverArgs(model, { port, key, cpuOnly = false, adapters = this.adapterPaths(model) } = {}) {
+    const ctxSize = String(getModelBudgets(model).llamaCtx || 4096);
+    return [
       '--host', '127.0.0.1',
       '--port', String(port),
       '-m', this.modelPath(model, 'model'),
       '--mmproj', this.modelPath(model, 'mmproj'),
-      '-c', '4096', // plenty for a few crops and a short answer, and it keeps memory low
+      '-c', ctxSize,
       '-np', '1',
       '--api-key', key,
       '--no-webui',
@@ -403,20 +526,37 @@ export class LocalRuntime extends EventEmitter {
       // pixels); this vision file does not carry that limit, so llama.cpp would feed tiny
       // crops as they are. Say it explicitly: same picture as in training, for the adapter too.
       '--image-min-tokens', '64',
-      ...(adapter ? ['--lora', adapter] : []),
+      ...adapters.flatMap((a) => ['--lora', a]),
       ...(cpuOnly ? ['-ngl', '0'] : []),
-      ...(this.getConfig().extraArgs ?? []),
+      ...sanitizeExtraArgs(this.getConfig().extraArgs),
     ];
+  }
+
+  async #start(cpuOnly, epoch) {
+    const cancelled = () => Object.assign(new Error('本地模型的启动被取消了'), { cancelled: true });
+    const bin = this.binaryPath();
+    const model = this.activeModel();
+    if (!bin || !model) throw new Error('本地模型还没有安装');
+    this.#kill();
+    const port = await freePort();
+    if (epoch !== this.epoch) throw cancelled();
+    const key = crypto.randomBytes(18).toString('hex');
+    const adapters = this.adapterPaths(model);
+    const args = this.serverArgs(model, { port, key, cpuOnly, adapters });
     const t0 = Date.now();
     if (!cpuOnly) this.logTail = [];
-    this.server = { state: 'starting', port, key, error: '', modelId: model.id, startedMs: 0, adapter: Boolean(adapter), pointerAdapter: Boolean(adapter && path.basename(adapter) === model.adapter) };
+    const hasComputerUseLora = Boolean(
+      model.fusedCapabilities?.includes('computerUse')
+      || adapters.some((a) => model.adapters?.computerUse && path.basename(a) === model.adapters.computerUse)
+    );
+    this.server = { state: 'starting', port, key, error: '', modelId: model.id, startedMs: 0, adapter: adapters.length > 0 || Boolean(model.fusedCapabilities?.length), pointerAdapter: hasComputerUseLora };
     this.emit('change');
 
     const binDir = path.dirname(bin);
     const childEnv = { ...process.env };
     if (process.platform === 'linux') childEnv.LD_LIBRARY_PATH = [binDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
     else if (process.platform === 'darwin') childEnv.DYLD_LIBRARY_PATH = [binDir, process.env.DYLD_LIBRARY_PATH].filter(Boolean).join(':');
-    const child = spawn(bin, args, { cwd: binDir, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const child = this.spawnImpl(bin, args, { cwd: binDir, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.child = child;
     const keep = (buf) => {
       for (const line of String(buf).split(/\r?\n/)) {

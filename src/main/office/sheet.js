@@ -323,13 +323,41 @@ const xmlAttr = (s) => String(s).replace(UNFIT, '').replace(/[&<>"]/g, (ch) => E
 
 const colNames = [];
 /** 0 -> A, 25 -> Z, 26 -> AA ... */
-function colName(index) {
+export function colName(index) {
   if (colNames[index]) return colNames[index];
   let name = '';
   for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
   colNames[index] = name;
   return name;
 }
+
+// Strict safe-function allowlist for explicit typed `{ formula, value }` cells (Security Invariant #4).
+// Plain string cells starting with '=' NEVER pass through this path — they always stay literal inlineStr.
+export const SAFE_FORMULA_RE =
+  /^(?:SUM|AVERAGE|MIN|MAX|COUNT|ROUND)\([A-Z]{1,3}\d+(?::[A-Z]{1,3}\d+)?(?:,\s*\d+)?\)$|^[A-Z]{1,3}\d+\s*[+\-*/]\s*[A-Z]{1,3}\d+$/;
+
+export function normalizeSafeFormula(raw) {
+  if (typeof raw !== 'string') return null;
+  if (/[^\x20-\x7e]/.test(raw)) return null;
+  const trimmed = raw.trim();
+  // Strip at most ONE leading '='; '==SUM(A1:A5)' leaves '=SUM(...)' which fails SAFE_FORMULA_RE.
+  const expr = trimmed.startsWith('=') ? trimmed.slice(1).trim() : trimmed;
+  if (!expr || /[^\x20-\x7e]/.test(expr)) return null;
+  if (!SAFE_FORMULA_RE.test(expr)) return null;
+  // Reject 0-based or leading-zero row references like A0, B0:B5, A01.
+  if (/(?<![A-Z0-9])[A-Z]{1,3}0/.test(expr)) return null;
+  return expr;
+}
+
+export function isSafeFormula(raw) {
+  return normalizeSafeFormula(raw) !== null;
+}
+
+function isFormulaCell(v) {
+  return typeof v === 'object' && v !== null && Object.prototype.hasOwnProperty.call(v, 'formula');
+}
+
+const cellDisplayText = (v) => (isFormulaCell(v) ? String(v.value ?? '') : String(v ?? ''));
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -385,23 +413,44 @@ async function sheetXml(rows, selected, template) {
       if (empty(v)) continue;
       if (c >= MAX_COLS) throw new Error(`第 ${r + 1} 行有 ${row.length} 列，超过了 Excel 一张表最多 ${MAX_COLS} 列的上限`);
       const ref = colName(c) + (r + 1);
-      const number = plainNumber(v);
       let shown;
-      if (number !== null) {
-        shown = String(number);
-        const style = bold + (Number.isInteger(number) && Math.abs(number) >= 1e11 ? 4 : 0);
-        cells += `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${shown.replace('e', 'E')}</v></c>`;
+      if (isFormulaCell(v)) {
+        const expr = normalizeSafeFormula(v.formula);
+        if (!expr) throw new Error(`不允许写入未通过安全白名单校验的公式：${String(v.formula ?? '')}`);
+        const hasVal = v.value !== undefined && v.value !== null && v.value !== '';
+        const rawCachedNum = hasVal ? plainNumber(v.value) : null;
+        const cachedNum = rawCachedNum !== null ? (Object.is(rawCachedNum, -0) ? 0 : rawCachedNum) : null;
+        if (cachedNum !== null) {
+          shown = String(cachedNum);
+          const style = bold + (Number.isInteger(cachedNum) && Math.abs(cachedNum) >= 1e11 ? 4 : 0);
+          cells += `<c r="${ref}"${style ? ` s="${style}"` : ''}><f>${xmlText(expr)}</f><v>${shown.replace('e', 'E')}</v></c>`;
+        } else if (hasVal && !(typeof v.value === 'number' && !Number.isFinite(v.value))) {
+          shown = String(v.value);
+          const style = bold + (shown.includes('\n') || shown.includes('\r') ? 2 : 0);
+          const keep = /^\s|\s$|\s\s|[\n\t]/.test(shown) ? ' xml:space="preserve"' : '';
+          cells += `<c r="${ref}"${style ? ` s="${style}"` : ''} t="str"><f>${xmlText(expr)}</f><v${keep}>${xmlText(shown)}</v></c>`;
+        } else {
+          shown = '';
+          cells += `<c r="${ref}"${bold ? ` s="${bold}"` : ''}><f>${xmlText(expr)}</f></c>`;
+        }
       } else {
-        shown = String(v);
-        const style = bold + (shown.includes('\n') || shown.includes('\r') ? 2 : 0);
-        const keep = /^\s|\s$|\s\s|[\n\t]/.test(shown) ? ' xml:space="preserve"' : '';
-        cells += `<c r="${ref}"${style ? ` s="${style}"` : ''} t="inlineStr"><is><t${keep}>${xmlText(shown)}</t></is></c>`;
+        const number = plainNumber(v);
+        if (number !== null) {
+          shown = String(number);
+          const style = bold + (Number.isInteger(number) && Math.abs(number) >= 1e11 ? 4 : 0);
+          cells += `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${shown.replace('e', 'E')}</v></c>`;
+        } else {
+          shown = String(v);
+          const style = bold + (shown.includes('\n') || shown.includes('\r') ? 2 : 0);
+          const keep = /^\s|\s$|\s\s|[\n\t]/.test(shown) ? ' xml:space="preserve"' : '';
+          cells += `<c r="${ref}"${style ? ` s="${style}"` : ''} t="inlineStr"><is><t${keep}>${xmlText(shown)}</t></is></c>`;
+        }
       }
       if ((widths[c] ?? 0) < WIDTH_MAX) widths[c] = Math.max(widths[c] ?? 0, displayWidth(shown));
       if (c >= cols) cols = c + 1;
     }
     if (cells) {
-      const singleLineHeader = template && r === 0 && !row.some((v) => /[\r\n]/.test(String(v ?? '')));
+      const singleLineHeader = template && r === 0 && !row.some((v) => /[\r\n]/.test(cellDisplayText(v)));
       lines.push(`<row r="${r + 1}"${singleLineHeader ? ' ht="28" customHeight="1"' : ''}>${cells}</row>`);
       last = r + 1;
     }
@@ -532,6 +581,26 @@ export function dateFormatKind(code) {
   return /[ydmhs]/i.test(pattern) ? 'date' : null;
 }
 
+/** Whether an Excel custom number format displays values as a percentage (multiplied by 100). */
+export function isPercentFormatCode(code) {
+  const s = String(code ?? '');
+  let pattern = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"') {
+      const close = s.indexOf('"', i + 1);
+      i = close < 0 ? s.length : close;
+    } else if (ch === '\\' || ch === '_' || ch === '*') i++;
+    else if (ch === '[') {
+      const close = s.indexOf(']', i + 1);
+      i = close < 0 ? s.length : close;
+    } else if (ch === ';') break;
+    else pattern += ch;
+  }
+  if (/general/i.test(pattern)) return false;
+  return pattern.includes('%');
+}
+
 /** The same for a format that has a number of its own instead of a pattern. */
 function builtInKind(id) {
   if (id === 46) return 'elapsed';
@@ -547,6 +616,15 @@ function numberText(v) {
   if (t === '' || !Number.isFinite(n)) return t;
   if (Number.isInteger(n) && Math.abs(n) < 1e15) return String(n === 0 ? 0 : n);
   return plain15.format(n);
+}
+
+/** Format an Excel stored decimal ratio (e.g. 0.449) as a human percentage string ("44.9%"). */
+function formatPercentText(v) {
+  const t = v.trim();
+  const n = Number(t);
+  if (t === '' || !Number.isFinite(n)) return null;
+  const scaled = n === 0 ? 0 : Number((n * 100).toPrecision(12));
+  return `${numberText(String(scaled))}%`;
 }
 
 const unescapeX = (s) => (s.includes('_x') ? s.replace(/_x([0-9A-Fa-f]{4})_/g, (_m, h) => String.fromCharCode(parseInt(h, 16))) : s);
@@ -765,9 +843,10 @@ async function sheetCells(xml, book, quick) {
       const format = book.formats[Number(style ?? 0)];
       const filled = stored.trim() !== '';
       const date = format?.kind && filled ? serialToText(Number(stored), { date1904: book.date1904, elapsed: format.kind === 'elapsed' }) : null;
+      const pct = date === null && book.formatPercent && format?.percent && filled ? formatPercentText(stored) : null;
       if (date !== null) stats.dates++;
-      else if (format?.custom && filled) stats.formatted++;
-      text = date ?? numberText(stored);
+      else if (pct === null && format?.custom && filled) stats.formatted++;
+      text = date ?? pct ?? numberText(stored);
     } else if (type === 's') text = book.strings[Number(stored)] ?? '';
     else if (type === 'inlineStr') text = unescapeX(inline ?? stored);
     else if (type === 'str') text = unescapeX(stored);
@@ -861,7 +940,7 @@ async function sheetCells(xml, book, quick) {
  *   agree, which is what the tests use this for)
  * @returns {Promise<Array<{ name: string, rows: string[][], hidden: boolean, dates: number, formulas: number, uncached: number, formatted: number }>>}
  */
-export async function readXlsx(buffer, { plain = true } = {}) {
+export async function readXlsx(buffer, { plain = true, formatPercent = false } = {}) {
   const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : buffer;
   let zip;
   try {
@@ -887,7 +966,7 @@ export async function readXlsx(buffer, { plain = true } = {}) {
     const rels = relationships(await read(relsOf(bookPart)), bookPart);
     const partOf = (suffix, fallback) => rels.find((x) => x.type.endsWith(suffix))?.part ?? dirOf(bookPart) + fallback;
 
-    const book = { strings: [], formats: [], date1904: /^(1|true)$/i.test(kid(bookEl, 'workbookPr')?.getAttribute('date1904') ?? '') };
+    const book = { strings: [], formats: [], date1904: /^(1|true)$/i.test(kid(bookEl, 'workbookPr')?.getAttribute('date1904') ?? ''), formatPercent: Boolean(formatPercent) };
     const stringsXml = await read(partOf('/sharedStrings', 'sharedStrings.xml'));
     if (stringsXml) book.strings = await sharedStrings(stringsXml, plain);
     const stylesXml = await read(partOf('/styles', 'styles.xml'));
@@ -898,9 +977,11 @@ export async function readXlsx(buffer, { plain = true } = {}) {
       for (const xf of kids(kid(stylesEl, 'cellXfs'), 'xf')) {
         const id = Number(xf.getAttribute('numFmtId') ?? 0);
         const pattern = patterns.get(id);
+        const kind = pattern === undefined ? builtInKind(id) : dateFormatKind(pattern);
         book.formats.push({
           // A pattern in the file goes before the meaning the number has on its own.
-          kind: pattern === undefined ? builtInKind(id) : dateFormatKind(pattern),
+          kind,
+          percent: !kind && (pattern === undefined ? (id === 9 || id === 10) : isPercentFormatCode(pattern)),
           // The general format (0) and "text" (49, "@") do not change how a number looks.
           custom: pattern === undefined ? id !== 0 && id !== 49 : !/^general$/i.test(pattern) && pattern !== '@',
         });

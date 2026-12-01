@@ -11,13 +11,16 @@ import { fileToHtml } from './convert.js';
 import { actions as basic } from './tools-basic.js';
 import { actions as docs } from './tools-docs.js';
 import { actions as image } from './tools-image.js';
+import { actions as imageEdit } from './tools-image-edit.js';
+import { actions as imageAi } from './tools-image-ai.js';
+import { actions as organize } from './tools-organize.js';
 import { actions as pdf } from './tools-pdf.js';
 import { actions as sheet } from './tools-sheet.js';
 import { actions as text } from './tools-text.js';
 import { documentTheme } from '../../core/document-themes.js';
 import { officeActionAllowed } from './policy.js';
 
-export const ACTIONS = [...basic, ...pdf, ...image, ...sheet, ...text, ...docs];
+export const ACTIONS = [...basic, ...organize, ...pdf, ...image, ...imageEdit, ...imageAi, ...sheet, ...text, ...docs];
 
 let officeBinary; // undefined: not looked for yet; null: not installed
 
@@ -121,11 +124,24 @@ export class Office {
    * @param {object} o.tools   what needs a browser engine: { openPdf, decodeImage, htmlToPdf, canvas }
    * @param {object[]} [o.actions]
    */
-  constructor({ documentsDir, tools = {}, actions = ACTIONS, getTier = null }) {
+  constructor({ documentsDir, tools = {}, actions = ACTIONS, getTier = null, isActionEnabled = null, imageModels = null, organizeHistoryDir = '', complete = null }) {
     this.fallbackDir = path.join(documentsDir, 'Zhidian');
     this.actions = actions;
     this.tools = tools;
     this.getTier = getTier;
+    this.isActionEnabled = typeof isActionEnabled === 'function' ? isActionEnabled : () => true;
+    this.imageModels = imageModels;
+    this.organizeHistoryDir = organizeHistoryDir;
+    this.complete = complete;
+  }
+
+  #actionEnabled(id) {
+    if (typeof this.isActionEnabled !== 'function') return true;
+    try {
+      return Boolean(this.isActionEnabled(id));
+    } catch {
+      return false;
+    }
   }
 
   capabilities() {
@@ -169,7 +185,9 @@ export class Office {
     return this.actions
       .filter((a) => {
         try {
-          return (!this.getTier || officeActionAllowed(a.id, this.getTier())) && a.applies(ctx);
+          return (!this.getTier || officeActionAllowed(a.id, this.getTier()))
+            && this.#actionEnabled(a.id)
+            && a.applies(ctx);
         } catch {
           return false;
         }
@@ -191,15 +209,29 @@ export class Office {
     return summarize(context);
   }
 
-  async run(id, context, { onProgress, signal, has, param, template } = {}) {
+  async run(id, context, { onProgress, signal, has, param, template, imageModels, organizeHistoryDir, complete } = {}) {
     const ctx = this.#ctx(context, has);
     const action = this.actions.find((a) => a.id === id);
-    if (!action || (this.getTier && !officeActionAllowed(id, this.getTier())) || !action.applies(ctx)) throw new Error('这个动作不适用于当前模型档位或选中的内容');
+    if (!action || (this.getTier && !officeActionAllowed(id, this.getTier()))) {
+      throw new Error('这个动作不适用于当前模型档位或选中的内容');
+    }
+    if (!this.#actionEnabled(id)) {
+      throw new Error('该动作所属技能已在设置中禁用，请先在设置中重新启用后再试。');
+    }
+    if (!action.applies(ctx)) {
+      throw new Error('这个动作不适用于当前模型档位或选中的内容');
+    }
     const dir = outputDir(ctx.all.length ? ctx.all : ctx.files, this.fallbackDir);
     const office = ctx.has.office;
     const env = {
       signal,
       param,
+      dir,
+      freePath,
+      onProgress,
+      imageModels: imageModels ?? this.imageModels,
+      organizeHistoryDir: organizeHistoryDir ?? this.organizeHistoryDir,
+      complete: complete ?? this.complete,
       template: documentTheme(template).id,
       step: (done, total, name) => onProgress?.({ done, total, name }),
       save: (name, data) => {

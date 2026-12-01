@@ -176,20 +176,20 @@ try {
     await page.locator('#screenmode').click();
     const screen = await page.locator('#ask').boundingBox();
     assert.ok(screen.x >= 0 && screen.y >= 0 && screen.x + screen.width <= size.width && screen.y + screen.height <= size.height, `screen panel fits ${size.width}×${size.height}`);
-    // Layout fixture only; actual capture, permissions and transcription are exercised by
-    // voice-input.mjs in Electron. This keeps active recording controls visible on short screens.
+    // Verify v0.6 layer recognition card fits without horizontal overflow on narrow viewports.
     await page.evaluate(() => {
-      const { voice } = window.__overlay;
-      voice.onState({ state: 'listening', where: 'local', elapsedSeconds: 4, maxSeconds: 60 });
-      voice.onAmplitude(.62);
+      window.testEvents['layer:identified']?.({
+        primary: { app: 'Code', pid: 4210, title: '星辰工具箱 - main.js', layerIndex: 0, relativeBox: { x: 120, y: 80, w: 320, h: 160 } },
+        match: { confidence: 0.98 },
+        occludedBy: [],
+      });
     });
     await page.waitForTimeout(80);
-    const mic = await page.locator('#qmic').boundingBox();
-    const recording = await page.locator('#ask').boundingBox();
-    assert.ok(mic.y >= recording.y && mic.y + mic.height <= recording.y + recording.height, `microphone control remains visible at ${size.width}×${size.height}`);
-    assert.equal(await page.locator('#ask').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'voice visual introduces no horizontal overflow');
-    await page.screenshot({ path: path.join(output, `voice-workspace-${size.width}.png`) });
-    await page.evaluate(() => window.__overlay.voice.cancel());
+    const clipBtn = await page.locator('#qmatchclip').boundingBox();
+    const askBox = await page.locator('#ask').boundingBox();
+    assert.ok(clipBtn.y >= askBox.y && clipBtn.y + clipBtn.height <= askBox.y + askBox.height, `clipboard match control remains visible at ${size.width}×${size.height}`);
+    assert.equal(await page.locator('#ask').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'layer card introduces no horizontal overflow');
+    await page.screenshot({ path: path.join(output, `layer-workspace-${size.width}.png`) });
   }
   await page.waitForTimeout(200); // allow the tab color transition to settle for the visual artifact
   await page.screenshot({ path: path.join(output, 'narrow-workspace.png') });

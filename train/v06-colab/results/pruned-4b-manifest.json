@@ -1,0 +1,30 @@
+{
+  "id": "qwen3.5-4b-pruned",
+  "tier": "basic",
+  "baseModel": "Qwen/Qwen3.5-4B",
+  "originalParams": 4539265536,
+  "prunedParams": 3792854464,
+  "reductionPct": 16.44,
+  "originalLayers": 32,
+  "keptLayers": 28,
+  "prunedLayerIndices": [
+    24,
+    25,
+    26,
+    27
+  ],
+  "originalVocab": 248320,
+  "prunedVocab": 131072,
+  "tokenizerCheckTokens": 13,
+  "quant": "Q4_K_M",
+  "modelFile": "Qwen3.5-4B-ZhiDian-Pruned-Q4_K_M.gguf",
+  "size": 2181308128,
+  "sha256": "85ad38c59779abffbd5655aff2683c7adcd42ef22be51952f538f2dea0032073",
+  "smokeTest": {
+    "ran": true,
+    "ok": true,
+    "returncode": 0,
+    "sampleOutput": "<think>\n用户要求将\"年度采购合同.docx\"分类到三个选项中的一个，要求用一行JSON格式。\n\n1. **文件类型识别**：\n   - 文件名为\"年度采购合同.docx\"\n  \n> EOF by user"
+  },
+  "seconds": 167.4
+}

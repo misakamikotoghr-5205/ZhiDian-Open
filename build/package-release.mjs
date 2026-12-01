@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Builds verified ZhiDian v0.5.0 release archives into dist/release-v0.5.0/
+// Builds verified ZhiDian v1.0.0 release archives into dist/release-v1.0.0/
 // Includes:
-//   - Zhidian-v0.5.0-windows-x64.7z.001.. (Full Offline bundle with Qwen3.5 0.8B/4B + LoRAs + runtime)
-//   - Zhidian-v0.5.0-windows-x64-lite.zip
-//   - Zhidian-v0.5.0-linux-x64-lite.tar.gz
+//   - Zhidian-v1.0.0-windows-x64.7z.001.. (Full Offline bundle with Qwen3.5-4B + v1.0 skills/adapters + runtime)
+//   - Zhidian-v1.0.0-windows-x64-lite.zip
+//   - Zhidian-v1.0.0-linux-x64-lite.tar.gz
 //   - 解压说明.txt & SHA256SUMS.txt
-// Optional: pass --upload to upload built assets via `gh release upload v0.5.0`.
+// Optional: pass --upload to upload built assets via `gh release upload v1.0.0`.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,19 +17,11 @@ import { RUNTIME, runtimeAsset } from '../src/main/local/catalog.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modelDir = path.join(repo, 'models');
-const outDir = path.join(repo, 'dist', 'release-v0.5.0');
+const outDir = path.join(repo, 'dist', 'release-v1.0.0');
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhidian-pkg-'));
-const ggufCache = path.join(repo, 'dist', '.gguf-cache');
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
-fs.mkdirSync(ggufCache, { recursive: true });
-
-for (const f of fs.readdirSync(modelDir)) {
-  if (f.startsWith('Qwen3.5-') && f.endsWith('.gguf')) {
-    fs.renameSync(path.join(modelDir, f), path.join(ggufCache, f));
-  }
-}
 
 function sh(cmd, args, opts = {}) {
   console.log(`\n>>> ${cmd} ${args.join(' ')}`);
@@ -93,56 +85,67 @@ async function ensureRuntimeOnly(platform, arch) {
   fs.rmSync(unpack, { recursive: true, force: true });
 }
 
-const ignoreLite = '^/(test|docs|dist|train|promo|build|hackathon|\\.github)';
+const ignoreFull = '^/(test|docs|dist|train|promo|build|hackathon|\\.github|launch-kit|hermes-zhidian-workbench|ZhiDian-v1-meta|HANDOFF_RELEASE_GUIDE\\.md)';
+const ignoreLite = '^/(test|docs|dist|train|promo|build|hackathon|\\.github|launch-kit|hermes-zhidian-workbench|ZhiDian-v1-meta|HANDOFF_RELEASE_GUIDE\\.md|models/.*\\.gguf$)';
 const packager = path.join(repo, 'node_modules', '.bin', process.platform === 'win32' ? 'electron-packager.cmd' : 'electron-packager');
 
-console.log('=== [1/3] Building Lite Linux x64 ===');
-await ensureRuntimeOnly('linux', 'x64');
-const liteLinuxDir = path.join(workDir, 'lite-linux');
-sh(packager, ['.', 'Zhidian', '--platform=linux', '--arch=x64', '--out', liteLinuxDir, '--overwrite', '--no-asar', `--ignore=${ignoreLite}`]);
-sh('tar', ['-czf', path.join(outDir, 'Zhidian-v0.5.0-linux-x64-lite.tar.gz'), '-C', liteLinuxDir, 'Zhidian-linux-x64']);
-fs.rmSync(liteLinuxDir, { recursive: true, force: true });
+try {
+  console.log('=== [1/3] Building Lite Linux x64 ===');
+  await ensureRuntimeOnly('linux', 'x64');
+  const liteLinuxDir = path.join(workDir, 'lite-linux');
+  sh(packager, ['.', 'Zhidian', '--platform=linux', '--arch=x64', '--out', liteLinuxDir, '--overwrite', '--no-asar', `--ignore=${ignoreLite}`]);
+  sh('tar', ['-czf', path.join(outDir, 'Zhidian-v1.0.0-linux-x64-lite.tar.gz'), '-C', liteLinuxDir, 'Zhidian-linux-x64']);
+  fs.rmSync(liteLinuxDir, { recursive: true, force: true });
 
-console.log('=== [2/3] Building Lite Windows x64 ===');
-await ensureRuntimeOnly('win32', 'x64');
-const liteWinDir = path.join(workDir, 'lite-win');
-sh(packager, ['.', 'Zhidian', '--platform=win32', '--arch=x64', '--out', liteWinDir, '--overwrite', '--no-asar', `--ignore=${ignoreLite}`]);
-sh('7z', ['a', '-tzip', '-mx=3', '-bso0', path.join(outDir, 'Zhidian-v0.5.0-windows-x64-lite.zip'), 'Zhidian-win32-x64'], { cwd: liteWinDir });
-fs.rmSync(liteWinDir, { recursive: true, force: true });
+  console.log('=== [2/3] Building Lite Windows x64 ===');
+  await ensureRuntimeOnly('win32', 'x64');
+  const liteWinDir = path.join(workDir, 'lite-win');
+  sh(packager, ['.', 'Zhidian', '--platform=win32', '--arch=x64', '--out', liteWinDir, '--overwrite', '--no-asar', `--ignore=${ignoreLite}`]);
+  sh('7z', ['a', '-tzip', '-mx=3', '-bso0', path.join(outDir, 'Zhidian-v1.0.0-windows-x64-lite.zip'), 'Zhidian-win32-x64'], { cwd: liteWinDir });
+  fs.rmSync(liteWinDir, { recursive: true, force: true });
 
-for (const f of fs.readdirSync(ggufCache)) {
-  if (f.endsWith('.gguf')) fs.renameSync(path.join(ggufCache, f), path.join(modelDir, f));
+  console.log('=== [3/3] Packaging Full Offline Windows x64 Split Release ===');
+  fs.rmSync(path.join(modelDir, 'runtime'), { recursive: true, force: true });
+  const allowMissing = process.argv.includes('--allow-missing-adapters') ? ['--allow-missing-adapters'] : [];
+  sh('node', ['build/bundle-local.mjs', '--platform=win32', '--arch=x64', ...allowMissing]);
+  sh('node', ['build/bundle-local.mjs', '--platform=win32', '--arch=x64', '--verify-only', ...allowMissing]);
+  const fullWinDir = path.join(workDir, 'full-win');
+  sh(packager, ['.', 'Zhidian', '--platform=win32', '--arch=x64', '--out', fullWinDir, '--overwrite', '--no-asar', `--ignore=${ignoreFull}`]);
+  sh('7z', ['a', '-t7z', '-v1900m', '-mx=1', '-bso0', path.join(outDir, 'Zhidian-v1.0.0-windows-x64.7z'), 'Zhidian-win32-x64'], { cwd: fullWinDir });
+  fs.rmSync(fullWinDir, { recursive: true, force: true });
+} finally {
+  fs.rmSync(workDir, { recursive: true, force: true });
 }
-fs.rmSync(ggufCache, { recursive: true, force: true });
 
-console.log('=== [3/3] Packaging Full Offline Windows x64 Split Release ===');
-fs.rmSync(path.join(modelDir, 'runtime'), { recursive: true, force: true });
-sh('node', ['build/bundle-local.mjs', '--platform=win32', '--arch=x64']);
-sh('node', ['build/bundle-local.mjs', '--platform=win32', '--arch=x64', '--verify-only']);
-const fullWinDir = path.join(workDir, 'full-win');
-sh(packager, ['.', 'Zhidian', '--platform=win32', '--arch=x64', '--out', fullWinDir, '--overwrite', '--no-asar', `--ignore=${ignoreLite}`]);
-sh('7z', ['a', '-t7z', '-v1900m', '-mx=1', '-bso0', path.join(outDir, 'Zhidian-v0.5.0-windows-x64.7z'), 'Zhidian-win32-x64'], { cwd: fullWinDir });
-fs.rmSync(fullWinDir, { recursive: true, force: true });
-fs.rmSync(workDir, { recursive: true, force: true });
-
-for (const extra of ['promo/zhidian-hackathon-deck.pptx', 'promo/zhidian-hackathon-deck.mp4']) {
+const v1LaunchAssets = [
+  'models/zhidian-v06-computer-use-lora.gguf',
+  'models/zhidian-v06-file-ops-lora.gguf',
+  'models/zhidian-v06-9b-computer-use-lora.gguf',
+  'models/zhidian-v06-9b-file-ops-lora.gguf',
+  'promo/zhidian-v1-launch-trailer-en.mp4',
+  'promo/zhidian-v1-launch-trailer-zh.mp4',
+  'promo/zhidian-v1-real-desktop-demo.mp4',
+  'promo/zhidian-v1-x-hook-15s.mp4',
+  'promo/zhidian-v1-xhs-vertical-15s.mp4',
+];
+for (const extra of v1LaunchAssets) {
   const src = path.join(repo, extra);
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outDir, path.basename(src)));
 }
 
 fs.writeFileSync(path.join(outDir, '解压说明.txt'), [
-  '指点 ZhiDian v0.5.0 发行包说明',
+  '指点 ZhiDian v1.0.0 发行包说明',
   '================================',
   '',
   '【方案一：完整离线包（推荐，开箱即用，无需联网下载模型）】',
-  '1. 请下载本版本全部 Zhidian-v0.5.0-windows-x64.7z.001、.7z.002、.7z.003 分卷，放到同一个文件夹。',
+  '1. 请下载本版本全部 Zhidian-v1.0.0-windows-x64.7z.001、.7z.002 等分卷，放到同一个文件夹。',
   '2. 使用 7-Zip 打开 .7z.001 并解压到任意目录（不要单独解压后面的分卷）。',
-  '3. 解压完成后双击 Zhidian-win32-x64/Zhidian.exe 即可运行（已内置 Qwen3.5 0.8B/4B 模型、Office LoRA 与 llama.cpp 运行时）。',
+  '3. 解压完成后双击 Zhidian-win32-x64/Zhidian.exe 即可运行（已内置 Qwen3.5-4B 模型、6 套标准 Skills 与 llama.cpp 运行时；其余开源视觉/Computer Use 与 ONNX 修图模型支持在高级设置按需下载）。',
   '',
-  '【方案二：轻量包（体积约 200MB，快速下载）】',
-  '- Windows: 下载 Zhidian-v0.5.0-windows-x64-lite.zip 解压后运行 Zhidian.exe。',
-  '- Linux (X11): 下载 Zhidian-v0.5.0-linux-x64-lite.tar.gz 解压后运行 Zhidian。',
-  '- 确定性办公动作无需模型立即可用；如需本地模型，可在「高级设置 → 本地模型 → 下载模型」中选择魔搭 ModelScope 一键补齐。',
+  '【方案二：轻量包（快速下载）】',
+  '- Windows: 下载 Zhidian-v1.0.0-windows-x64-lite.zip 解压后运行 Zhidian.exe。',
+  '- Linux (X11): 下载 Zhidian-v1.0.0-linux-x64-lite.tar.gz 解压后运行 Zhidian。',
+  '- 确定性办公动作与智能文件整理无需等待模型立即可用；如需本地模型，可在「高级设置 → 本地模型 → 下载模型」中选择魔搭 ModelScope / hf-mirror 一键补齐。',
   '',
 ].join('\n'), 'utf8');
 
@@ -156,5 +159,5 @@ console.log(`\nRelease archives ready in: ${outDir}`);
 
 if (process.argv.includes('--upload')) {
   const files = fs.readdirSync(outDir).map((f) => path.join(outDir, f));
-  sh('gh', ['release', 'upload', 'v0.5.0', ...files, '--clobber']);
+  sh('gh', ['release', 'upload', 'v1.0.0', ...files, '--clobber']);
 }

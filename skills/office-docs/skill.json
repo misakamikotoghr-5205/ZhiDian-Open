@@ -1,0 +1,19 @@
+{
+  "id": "office-docs",
+  "name": "确定性本地办公文档引擎",
+  "name_en": "Deterministic Local Office & Document Engine",
+  "description": "离线生成 8 套精美多布局主题原生 PPTX、Word 排版、PDF 合并拆分提取与表格合并，不篡改原文件。",
+  "description_en": "Offline deterministic engine for 8-theme native OOXML PPTX blueprints, formula XLSX analytics, contract redline diffing, Word restyling, and PDF merge/split/extract.",
+  "category": "office",
+  "version": "1.0.0",
+  "models": ["qwen3.5-9b-fused", "qwen3.5-9b-pruned", "qwen3.5-9b", "qwen3.5-4b-fused", "qwen3.5-4b", "qwen3.5-4b-pruned"],
+  "triggers": ["PPT", "演示稿", "PDF", "Word", "公文", "排版", "表格", "摘要", "翻译", "润色", "pptx", "slides", "spreadsheet", "xlsx", "contract diff", "redline"],
+  "actions": [
+    { "id": "files.pptx", "label": "生成原生可编辑 PPTX", "risk": "safe" },
+    { "id": "files.pdf", "label": "转为 / 合并 PDF", "risk": "safe" },
+    { "id": "word.restyle", "label": "Word 统一排版", "risk": "safe" },
+    { "id": "sheets.merge", "label": "合并表格", "risk": "safe" },
+    { "id": "pdf.extract", "label": "PDF 按页码提取", "risk": "safe" },
+    { "id": "pdf.split", "label": "PDF 拆页", "risk": "safe" }
+  ]
+}

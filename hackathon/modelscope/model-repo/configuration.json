@@ -1,0 +1,46 @@
+{
+  "framework": "gguf",
+  "task": "text-generation",
+  "model": {
+    "type": "qwen3_5_lora_gguf",
+    "version": "1.0.0",
+    "base_models": [
+      "Qwen/Qwen3.5-4B",
+      "Qwen/Qwen3.5-9B"
+    ],
+    "adapters": [
+      {
+        "name": "computer-use-4b",
+        "file": "zhidian-v06-computer-use-lora.gguf",
+        "base_model": "Qwen/Qwen3.5-4B",
+        "size": 42485376,
+        "sha256": "97cab8e99bd7d2d2d1321774d31f393a52dc07d16fd6082b9e7bcc261962879c",
+        "purpose": "Window layer grounding and structured Computer-Use planning (4B tier)"
+      },
+      {
+        "name": "file-ops-4b",
+        "file": "zhidian-v06-file-ops-lora.gguf",
+        "base_model": "Qwen/Qwen3.5-4B",
+        "size": 42485376,
+        "sha256": "1b4f32776666ef0a22cbbc0272163c26e5c2368790dfa661b07aee683ebf512e",
+        "purpose": "Deterministic file organization, archiving, and office skill routing (4B tier)"
+      },
+      {
+        "name": "computer-use-9b",
+        "file": "zhidian-v06-9b-computer-use-lora.gguf",
+        "base_model": "Qwen/Qwen3.5-9B",
+        "size": 58214016,
+        "sha256": "06d1e00391d056ad2c7f81bedc82fdea50d372cb36f60393a2bfb3cb47aee2d1",
+        "purpose": "Window layer grounding and structured Computer-Use planning (9B tier)"
+      },
+      {
+        "name": "file-ops-9b",
+        "file": "zhidian-v06-9b-file-ops-lora.gguf",
+        "base_model": "Qwen/Qwen3.5-9B",
+        "size": 58214016,
+        "sha256": "ad1b9519d13ae555429c47ceea1e2cf5a4c8f31f5082d2e605b97a39a0d69fd1",
+        "purpose": "Deterministic file organization, archiving, and office skill routing (9B tier)"
+      }
+    ]
+  }
+}

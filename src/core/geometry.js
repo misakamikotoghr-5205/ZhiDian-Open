@@ -88,3 +88,28 @@ export function placeNear(anchor, pw, ph, W, H, gap = 12) {
     y: clamp(anchor.y + anchor.h + gap, 8, Math.max(8, H - ph - 8)),
   };
 }
+
+/**
+ * Convert raw physical OS screen coordinates into display-local CSS DIP coordinates.
+ * Falls back safely to 1:1 identity (origin {0, 0}, scale 1) when target omits display metadata
+ * (preserving compatibility with E2E mocks).
+ */
+export function physicalToDisplayDip(rawX, rawY, target) {
+  if (typeof rawX !== 'number' || typeof rawY !== 'number' || !Number.isFinite(rawX) || !Number.isFinite(rawY)) {
+    return null;
+  }
+  const scale = typeof target?.displayScale === 'number' && Number.isFinite(target.displayScale) && target.displayScale > 0
+    ? target.displayScale
+    : 1;
+  const ox = typeof target?.displayOriginPx?.x === 'number' && Number.isFinite(target.displayOriginPx.x)
+    ? target.displayOriginPx.x
+    : (typeof target?.displayOrigin?.x === 'number' && Number.isFinite(target.displayOrigin.x) ? target.displayOrigin.x : 0);
+  const oy = typeof target?.displayOriginPx?.y === 'number' && Number.isFinite(target.displayOriginPx.y)
+    ? target.displayOriginPx.y
+    : (typeof target?.displayOrigin?.y === 'number' && Number.isFinite(target.displayOrigin.y) ? target.displayOrigin.y : 0);
+  return {
+    x: (rawX - ox) / scale,
+    y: (rawY - oy) / scale,
+  };
+}
+

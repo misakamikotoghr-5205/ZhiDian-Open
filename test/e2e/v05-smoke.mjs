@@ -113,18 +113,18 @@ try {
     const view = await evaluate("({mode:__zhidian.settings.load().local.mode,cloud:__zhidian.settings.load().cloud.enabled,key:__zhidian.settings.load().cloud.key,server:__zhidian.runtime.server.state})");
     assert.equal(view.mode, 'managed'); assert.equal(view.cloud, false); assert.equal(view.key, ''); assert.equal(view.server, 'stopped');
   });
-  if (process.env.ZHIDIAN_EXPECT_BUNDLED === '1') await check('packaged small/large models and runtime are ready entirely from the bundle', async () => {
+  if (process.env.ZHIDIAN_EXPECT_BUNDLED === '1') await check('packaged v0.6 default 4B model and runtime are ready entirely from the bundle', async () => {
     const view = await evaluate("({ready:__zhidian.runtime.ready(),status:__zhidian.runtime.status()})");
     assert.equal(view.ready, true); assert.equal(view.status.runtimeInstalled, true); assert.equal(view.status.bundled, true);
-    assert.deepEqual([...view.status.installedModels].sort(), ['qwen3.5-0.8b', 'qwen3.5-4b']);
-    assert.ok(['qwen3.5-0.8b', 'qwen3.5-4b'].includes(view.status.activeModel));
+    assert.ok(view.status.installedModels.includes('qwen3.5-4b'));
+    assert.equal(view.status.activeModel, 'qwen3.5-4b');
   });
 
   await renderer("window.zhidian.openSettings('general'); true");
   await waitFor(async () => { try { return await renderer("Boolean(document.getElementById('basicstatus')?.textContent)", true); } catch { return false; } }, 'settings page');
-  await check('settings shows voice/basic controls with advanced settings collapsed', async () => {
-    const view = await renderer("(() => {const visible=id=>!document.getElementById(id).closest('details:not([open])')&&document.getElementById(id).getClientRects().length>0;return {advanced:document.getElementById('advancedSettings').open,voice:visible('venabled'),try:visible('try'),models:visible('modelchoice'),downloads:visible('modeldownloads'),width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};})()", true);
-    assert.equal(view.advanced, false); assert.equal(view.voice, true); assert.equal(view.try, true);
+  await check('settings shows basic controls with advanced settings collapsed and no voice section', async () => {
+    const view = await renderer("(() => {const visible=id=>Boolean(document.getElementById(id))&&!document.getElementById(id).closest('details:not([open])')&&document.getElementById(id).getClientRects().length>0;return {advanced:document.getElementById('advancedSettings').open,voice:Boolean(document.getElementById('venabled')),try:visible('try'),models:visible('modelchoice'),downloads:visible('modeldownloads'),width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};})()", true);
+    assert.equal(view.advanced, false); assert.equal(view.voice, false); assert.equal(view.try, true);
     assert.equal(view.models, false); assert.equal(view.downloads, false); assert.equal(view.overflow, false); assert.ok(view.width <= 520);
   });
   await capture('settings-basic.png', true);
@@ -133,10 +133,9 @@ try {
     assert.equal(await renderer("document.getElementById('localdir').getClientRects().length>0 && document.documentElement.scrollWidth<=innerWidth", true), true);
   });
   await check('real IPC denies wrong-window requests and file crops outside pointing mode', async () => {
-    assert.equal((await renderer('window.zhidian.voiceToggle(false)', true)).ok, false);
     assert.equal((await renderer('window.zhidian.resolveFiles({box:{x:0,y:0,w:100,h:100}})', true)).ok, false);
     assert.equal((await renderer('window.zhidian.resolveFiles({box:{x:0,y:0,w:100,h:100}})')).ok, false);
-    assert.equal((await renderer('window.zhidian.voiceToggle(false)')).ok, true);
+    assert.equal(Array.isArray(await renderer('window.zhidian.skills.list()', true)), true);
   });
   await evaluate(`${windowExpression(true)}.hide(); true`);
   await check('F8 command opens a compact card with advanced controls collapsed', async () => {

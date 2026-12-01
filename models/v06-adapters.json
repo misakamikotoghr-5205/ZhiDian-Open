@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 3,
+  "version": "0.6.0",
+  "baseModel": "Qwen/Qwen3.5-4B",
+  "tiers": {
+    "basic": {
+      "label": "4B 量化基础模型",
+      "baseModel": "Qwen/Qwen3.5-4B",
+      "modelId": "qwen3.5-4b",
+      "prunedModelId": "qwen3.5-4b-pruned",
+      "fusedModelId": "qwen3.5-4b-fused",
+      "quantizedRepo": "unsloth/Qwen3.5-4B-GGUF",
+      "quantizedRevision": "e87f176479d0855a907a41277aca2f8ee7a09523"
+    },
+    "advanced": {
+      "label": "9B 量化高级模型",
+      "baseModel": "Qwen/Qwen3.5-9B",
+      "modelId": "qwen3.5-9b",
+      "prunedModelId": "qwen3.5-9b-pruned",
+      "fusedModelId": "qwen3.5-9b-fused",
+      "quantizedRepo": "unsloth/Qwen3.5-9B-GGUF",
+      "quantizedRevision": "3885219b6810b007914f3a7950a8d1b469d598a5"
+    }
+  },
+  "notes": "Dual-tier v0.6 registry (4B Basic + 9B Advanced): 6 pruned bases/LoRA adapters plus 2 minimal-functional fused IQ3_XS + mmproj-Q8_0 single-file models verified with llama.cpp b12110. See train/v06-colab/results/ for full benchmark & smoke-test manifests.",
+  "prunedBase": {
+    "id": "qwen3.5-4b-pruned",
+    "tier": "basic",
+    "baseModel": "Qwen/Qwen3.5-4B",
+    "modelFile": "Qwen3.5-4B-ZhiDian-Pruned-Q4_K_M.gguf",
+    "mmprojFile": "Qwen3.5-4B-mmproj-F16.gguf",
+    "status": "verified-colab-card1",
+    "size": 2181308128,
+    "sha256": "85ad38c59779abffbd5655aff2683c7adcd42ef22be51952f538f2dea0032073",
+    "manifest": "train/v06-colab/results/pruned-4b-manifest.json",
+    "metrics": {
+      "originalParams": 4539265536,
+      "prunedParams": 3792854464,
+      "reductionPct": 16.44,
+      "originalLayers": 32,
+      "keptLayers": 28,
+      "prunedLayerIndices": [24, 25, 26, 27],
+      "originalVocab": 248320,
+      "prunedVocab": 131072,
+      "smokeTestOk": true
+    }
+  },
+  "prunedBases": {
+    "qwen3.5-4b-pruned": {
+      "id": "qwen3.5-4b-pruned",
+      "tier": "basic",
+      "baseModel": "Qwen/Qwen3.5-4B",
+      "modelFile": "Qwen3.5-4B-ZhiDian-Pruned-Q4_K_M.gguf",
+      "mmprojFile": "Qwen3.5-4B-mmproj-F16.gguf",
+      "status": "verified-colab-card1",
+      "size": 2181308128,
+      "sha256": "85ad38c59779abffbd5655aff2683c7adcd42ef22be51952f538f2dea0032073",
+      "manifest": "train/v06-colab/results/pruned-4b-manifest.json",
+      "metrics": {
+        "originalParams": 4539265536,
+        "prunedParams": 3792854464,
+        "reductionPct": 16.44,
+        "originalLayers": 32,
+        "keptLayers": 28,
+        "prunedLayerIndices": [24, 25, 26, 27],
+        "originalVocab": 248320,
+        "prunedVocab": 131072,
+        "smokeTestOk": true
+      }
+    },
+    "qwen3.5-9b-pruned": {
+      "id": "qwen3.5-9b-pruned",
+      "tier": "advanced",
+      "baseModel": "Qwen/Qwen3.5-9B",
+      "modelFile": "Qwen3.5-9B-ZhiDian-Pruned-Q4_K_M.gguf",
+      "mmprojFile": "Qwen3.5-9B-mmproj-F16.gguf",
+      "status": "verified-colab-card4",
+      "size": 4423855872,
+      "sha256": "27d50ff2c6d5bb5c8290e59272daccdbe5ec19d2ef77da3595f3035bf414e426",
+      "manifest": "train/v06-colab/results/pruned-9b-manifest.json",
+      "metrics": {
+        "originalParams": 9409813744,
+        "prunedParams": 7584372912,
+        "reductionPct": 19.4,
+        "originalLayers": 32,
+        "keptLayers": 28,
+        "prunedLayerIndices": [12, 13, 14, 15],
+        "originalVocab": 248320,
+        "prunedVocab": 131072,
+        "smokeTestOk": true
+      }
+    }
+  },
+  "fusedBases": {
+    "qwen3.5-4b-fused": {
+      "id": "qwen3.5-4b-fused",
+      "tier": "basic",
+      "baseModel": "Qwen/Qwen3.5-4B",
+      "quant": "IQ3_XS",
+      "modelFile": "Qwen3.5-4B-ZhiDian-Fused-IQ3_XS.gguf",
+      "size": 1630492384,
+      "sha256": "0c2a6c40498d80133937b4288116693d6e60c9e4a91ded3e9c4d38f1df0005a7",
+      "mmprojFile": "Qwen3.5-4B-mmproj-Q8_0.gguf",
+      "mmprojQuant": "Q8_0",
+      "mmprojSize": 366894112,
+      "mmprojSha256": "db75fe14626a5a3595ae1b21db953d3cfb7ab3ada429420213c1daecbd17699e",
+      "fusedCapabilities": ["computerUse", "fileOps"],
+      "status": "verified-colab-card7",
+      "report": "train/v06-colab/results/fused-quant-benchmark-4b.json",
+      "metrics": {
+        "evalCount": 64,
+        "overallValidJsonPct": 100.0,
+        "fileOpsExactPct": 100.0,
+        "computerUseExactPct": 100.0,
+        "overallExactPct": 100.0,
+        "avgLatencyMs": 522.4,
+        "passedGate": true
+      }
+    },
+    "qwen3.5-9b-fused": {
+      "id": "qwen3.5-9b-fused",
+      "tier": "advanced",
+      "baseModel": "Qwen/Qwen3.5-9B",
+      "quant": "IQ3_XS",
+      "modelFile": "Qwen3.5-9B-ZhiDian-Fused-IQ3_XS.gguf",
+      "size": 3262744608,
+      "sha256": "5817692cd9e320572880a1130cce0fe9c6188bce6c6e96cd6af8f617fc9972be",
+      "mmprojFile": "Qwen3.5-9B-mmproj-Q8_0.gguf",
+      "mmprojQuant": "Q8_0",
+      "mmprojSize": 624229184,
+      "mmprojSha256": "a7caabb47ffd013923d5c38f1edd7e0f3b2412c2776810a919f51a2f41a095b1",
+      "fusedCapabilities": ["computerUse", "fileOps"],
+      "status": "verified-colab-card8",
+      "report": "train/v06-colab/results/fused-quant-benchmark-9b.json",
+      "metrics": {
+        "evalCount": 64,
+        "overallValidJsonPct": 100.0,
+        "fileOpsExactPct": 100.0,
+        "computerUseExactPct": 95.83,
+        "overallExactPct": 98.44,
+        "avgLatencyMs": 748.6,
+        "passedGate": true
+      }
+    }
+  },
+  "adapters": {
+    "computer-use": {
+      "tier": "basic",
+      "file": "zhidian-v06-computer-use-lora.gguf",
+      "targetModel": "qwen3.5-4b",
+      "baseModel": "Qwen/Qwen3.5-4B",
+      "task": "layer-grounding-and-computer-use",
+      "status": "trained-colab-card2",
+      "size": 42485376,
+      "sha256": "97cab8e99bd7d2d2d1321774d31f393a52dc07d16fd6082b9e7bcc261962879c",
+      "report": "train/v06-colab/results/computer-use-4b-eval-report.json",
+      "metrics": {
+        "evalCount": 80,
+        "baseExactAccuracyPct": 46.25,
+        "exactAccuracyPct": 100.0,
+        "deltaExactAccuracyPct": 53.75,
+        "validJsonPct": 100.0
+      }
+    },
+    "file-ops": {
+      "tier": "basic",
+      "file": "zhidian-v06-file-ops-lora.gguf",
+      "targetModel": "qwen3.5-4b",
+      "baseModel": "Qwen/Qwen3.5-4B",
+      "task": "file-organize-archive-and-skills",
+      "status": "trained-colab-card3",
+      "size": 42485376,
+      "sha256": "1b4f32776666ef0a22cbbc0272163c26e5c2368790dfa661b07aee683ebf512e",
+      "report": "train/v06-colab/results/file-ops-4b-eval-report.json",
+      "metrics": {
+        "evalCount": 80,
+        "baseExactAccuracyPct": 93.75,
+        "exactAccuracyPct": 98.75,
+        "deltaExactAccuracyPct": 5.0,
+        "validJsonPct": 100.0
+      }
+    },
+    "computer-use-9b": {
+      "tier": "advanced",
+      "file": "zhidian-v06-9b-computer-use-lora.gguf",
+      "targetModel": "qwen3.5-9b",
+      "baseModel": "Qwen/Qwen3.5-9B",
+      "task": "layer-grounding-and-computer-use",
+      "status": "trained-colab-card5",
+      "size": 58214016,
+      "sha256": "06d1e00391d056ad2c7f81bedc82fdea50d372cb36f60393a2bfb3cb47aee2d1",
+      "report": "train/v06-colab/results/computer-use-9b-eval-report.json",
+      "metrics": {
+        "evalCount": 80,
+        "baseExactAccuracyPct": 46.25,
+        "exactAccuracyPct": 100.0,
+        "deltaExactAccuracyPct": 53.75,
+        "validJsonPct": 100.0
+      }
+    },
+    "file-ops-9b": {
+      "tier": "advanced",
+      "file": "zhidian-v06-9b-file-ops-lora.gguf",
+      "targetModel": "qwen3.5-9b",
+      "baseModel": "Qwen/Qwen3.5-9B",
+      "task": "file-organize-archive-and-skills",
+      "status": "trained-colab-card6",
+      "size": 58214016,
+      "sha256": "ad1b9519d13ae555429c47ceea1e2cf5a4c8f31f5082d2e605b97a39a0d69fd1",
+      "report": "train/v06-colab/results/file-ops-9b-eval-report.json",
+      "metrics": {
+        "evalCount": 80,
+        "baseExactAccuracyPct": 100.0,
+        "exactAccuracyPct": 100.0,
+        "deltaExactAccuracyPct": 0.0,
+        "validJsonPct": 100.0
+      }
+    }
+  }
+}

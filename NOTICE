@@ -4,13 +4,16 @@ Copyright 2026 Zhidian contributors
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This repository contains:
-- the application's source code (src/, bin/, build/, test/, train/, studio/)
-- models/office-small-lora.gguf and models/zhidian-pointer-qwen3.5-0.8b.gguf,
-  LoRA adapters trained by this project for the Qwen3.5-0.8B model
+- the application's source code (src/, bin/, skills/, test/, train/, promo/)
+- models/v06-adapters.json, the modular dual-tier (4B/9B) LoRA adapter registry for ZhiDian v1.0.0
 
-It does not contain, and downloads on first run or build with their own licences:
-- the llama.cpp runtime (MIT)
-- Qwen3.5 model files in GGUF form (Apache-2.0)
+It does not bundle multi-gigabyte base weights in Git and downloads pinned,
+SHA-256 verified artifacts under their respective open-source licences:
+- llama.cpp runtime (MIT)
+- Qwen3.5-4B / Qwen3.5-9B / Qwen2.5-VL-3B / Qwen2.5-VL-7B GGUF weights (Apache-2.0)
+- UI-TARS-1.5-7B GGUF weights (Apache-2.0)
+- Optional local ONNX image models: RMBG-1.4 (BRIA non-commercial / CC-BY-NC-4.0),
+  Real-ESRGAN x4plus (BSD-3-Clause), LaMa ONNX (Apache-2.0)
 
 Libraries installed from npm keep their own licences (MIT, Apache-2.0,
 BSD-2-Clause); see each package under node_modules/.

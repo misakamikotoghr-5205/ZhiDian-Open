@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describeFiles } from '../../core/office-kinds.js';
+import { parseDirectFileIntent } from '../../core/file-intent.js';
 import { outlineOf } from '../office/convert.js';
 
 const PLAN_PROMPT = `你是办公文件助手。用户给出任务，下方 JSON 是操作系统确认的实际文件、选中文字和文件内容。
@@ -16,17 +17,27 @@ const PLAN_PROMPT = `你是办公文件助手。用户给出任务，下方 JSON
 const stamp = (file) => {
   try { const s = fs.statSync(file); return `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}`; } catch { return ''; }
 };
-const plain = (s, limit = 16000) => String(s ?? '').slice(0, limit);
+const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+const plain = (s, limit = 16000) => String(s ?? '').replace(CONTROL_CHARS_RE, '').slice(0, limit);
 
-// The bundled server has a 4096-token context. Preserve valid JSON and real action IDs
-// while fitting a short Chinese instruction, evidence, and a 512-token answer together.
-function planningEvidence(evidence) {
+export const DEFAULT_EVIDENCE_BUDGET = 2200;
+
+// Default bundled server uses a 4096-token context (2200-char evidence budget); 9B opt-in callers
+// supply a larger budget (e.g. 8000 chars) via deps.evidenceBudget(). Never slice JSON.
+export function planningEvidence(evidence, budget = DEFAULT_EVIDENCE_BUDGET) {
+  const maxChars = Number.isFinite(budget) && budget >= 800 ? Math.floor(budget) : DEFAULT_EVIDENCE_BUDGET;
+  const expanded = maxChars > DEFAULT_EVIDENCE_BUDGET;
+  const textCap = expanded ? Math.min(3000, Math.floor(maxChars * 0.35)) : 900;
+  const docCap = expanded ? Math.max(900, Math.floor(maxChars * 0.75)) : 900;
+  const maxFiles = expanded ? 24 : 12;
+  const maxDocs = expanded ? 5 : 3;
+  const maxActions = expanded ? 48 : 24;
   const value = {
     app: plain(evidence.app, 40), title: plain(evidence.title, 80),
-    selectedText: plain(evidence.selectedText, 900),
-    files: evidence.files.slice(0, 12).map(f => ({ name: plain(f.name, 80), kind: f.kind })),
-    documents: evidence.documents.slice(0, 3).map(d => ({ name: plain(d.name, 60), content: plain(d.content, 900), note: plain(d.note, 80) })),
-    availableActions: evidence.availableActions.slice(0, 24).map(a => ({
+    selectedText: plain(evidence.selectedText, textCap),
+    files: (evidence.files ?? []).slice(0, maxFiles).map(f => ({ name: plain(f.name, 80), kind: f.kind })),
+    documents: (evidence.documents ?? []).slice(0, maxDocs).map(d => ({ name: plain(d.name, 60), content: plain(d.content, docCap), note: plain(d.note, 80) })),
+    availableActions: (evidence.availableActions ?? []).slice(0, maxActions).map(a => ({
       id: a.id, label: plain(a.label, 32),
       ...(a.param ? { param: { label: plain(a.param.label, 20), required: Boolean(a.param.required), ...(a.param.options ? { options: a.param.options.map(o => o.value) } : {}), ...(a.param.placeholder ? { example: plain(a.param.placeholder, 40) } : {}) } } : {}),
     })),
@@ -34,14 +45,35 @@ function planningEvidence(evidence) {
   };
   const length = () => JSON.stringify(value).length;
   // First keep at least the start of each excerpt, then shorten metadata. Never slice JSON.
-  for (const size of [500, 250, 100]) {
-    if (length() <= 2200) break;
+  const rawSteps = expanded
+    ? [Math.floor(maxChars * 0.5), Math.floor(maxChars * 0.35), Math.floor(maxChars * 0.22), 1000, 500, 250, 100, 40, 0]
+    : [500, 250, 100, 40, 0];
+  const steps = [...new Set(rawSteps)].sort((a, b) => b - a);
+  for (const size of steps) {
+    if (length() <= maxChars) break;
     value.selectedText = value.selectedText.slice(0, size);
     value.documents.forEach(d => { d.content = d.content.slice(0, size); });
   }
-  while (length() > 2200 && value.files.length > 1) value.files.pop();
-  while (length() > 2200 && value.documents.length > 1) value.documents.pop();
-  while (length() > 2200 && value.availableActions.length > 1) value.availableActions.pop();
+  while (length() > maxChars && value.files.length > 1) value.files.pop();
+  while (length() > maxChars && value.documents.length > 1) value.documents.pop();
+  while (length() > maxChars && value.availableActions.length > 1) value.availableActions.pop();
+  for (const cap of [40, 20, 10, 0]) {
+    if (length() <= maxChars) break;
+    value.app = value.app.slice(0, cap);
+    value.title = value.title.slice(0, cap);
+    for (const f of value.files) f.name = f.name.slice(0, cap);
+    for (const d of value.documents) {
+      d.name = d.name.slice(0, cap);
+      d.note = d.note.slice(0, cap);
+    }
+    for (const a of value.availableActions) {
+      a.label = a.label.slice(0, cap);
+      if (a.param) delete a.param;
+    }
+  }
+  while (length() > maxChars && value.files.length > 0) value.files.pop();
+  while (length() > maxChars && value.documents.length > 0) value.documents.pop();
+  while (length() > maxChars && value.availableActions.length > 0) value.availableActions.pop();
   return value;
 }
 
@@ -63,6 +95,25 @@ export function parseContextPlan(raw, actions) {
 
 export class DesktopContextService {
   constructor(deps) { this.deps = deps; this.snapshot = null; this.plan = null; this.busy = false; this.abort = null; }
+
+  #evidenceBudget() {
+    if (typeof this.deps?.evidenceBudget !== 'function') return DEFAULT_EVIDENCE_BUDGET;
+    try {
+      const raw = Number(this.deps.evidenceBudget());
+      return Number.isFinite(raw) && raw >= 800 ? Math.floor(raw) : DEFAULT_EVIDENCE_BUDGET;
+    } catch {
+      return DEFAULT_EVIDENCE_BUDGET;
+    }
+  }
+
+  #skillsSummary() {
+    if (typeof this.deps?.skillsSummary !== 'function') return '';
+    try {
+      return String(this.deps.skillsSummary() ?? '').trim();
+    } catch {
+      return '';
+    }
+  }
 
   set(snapshot) {
     this.abort?.abort();
@@ -132,23 +183,29 @@ export class DesktopContextService {
     this.assertActive(snapshot, signal);
     this.checkFiles();
     const view = this.view();
+    const budget = this.#evidenceBudget();
+    const expanded = budget > DEFAULT_EVIDENCE_BUDGET;
     const documents = [];
-    let left = 2400;
-    for (const file of (view.files ?? []).slice(0, 5)) {
+    const filesToRead = (view.files ?? []).slice(0, 5);
+    let left = Math.max(2400, budget);
+    for (let idx = 0; idx < filesToRead.length; idx++) {
+      const file = filesToRead[idx];
       if (left <= 0) break;
       this.assertActive(snapshot, signal);
+      const remainingFiles = Math.max(1, filesToRead.length - idx);
+      const fileCap = expanded ? Math.min(left, Math.ceil(left / remainingFiles)) : Math.min(left, 10000);
       try {
         if (fs.statSync(file.path).size > 20 * 1024 * 1024) { documents.push({ name: file.name, note: '文件超过 20MB，未读取全文' }); continue; }
         let text = '';
         if (file.kind === 'pdf') {
           const pdf = await this.deps.openPdf(file.path);
-          try { for (let n = 1; n <= Math.min(pdf.pages, 8) && text.length < left; n++) text += await pdf.text(n) + '\n'; }
+          try { for (let n = 1; n <= Math.min(pdf.pages, 8) && text.length < fileCap; n++) text += await pdf.text(n) + '\n'; }
           finally { await pdf.close(); }
         } else if (['word', 'text', 'markdown', 'sheet'].includes(file.kind)) {
           const outline = await outlineOf(file.path);
           text = [outline.title, ...outline.sections.flatMap((s) => [s.title, ...s.blocks.map((b) => b.text ?? b.rows?.map((r) => r.join('\t')).join('\n') ?? '')])].join('\n');
         }
-        const content = text.slice(0, Math.min(left, 10000));
+        const content = plain(text, fileCap);
         documents.push({ name: file.name, content, note: '仅提供文字摘录；不含未保存编辑、图片或完整布局，PDF 最多前 8 页' });
         left -= content.length;
       } catch (err) { documents.push({ name: file.name, note: `未读到内容：${plain(err.message, 160)}` }); }
@@ -164,7 +221,7 @@ export class DesktopContextService {
       availableActions: view.availableActions.map(({ id, label, param }) => ({ id, label, param })), warnings: view.warnings };
   }
 
-  async run({ actionId, instruction, param } = {}) {
+  async run({ actionId, instruction, param, autoExecute = false } = {}) {
     if (!this.snapshot) return { ok: false, error: '请先按 F8 识别当前应用。' };
     if (this.busy) return { ok: false, error: '上一项任务还在执行。' };
     this.busy = true;
@@ -176,10 +233,37 @@ export class DesktopContextService {
       if (actionId) return await this.perform({ actionId, param }, snapshot, this.abort.signal);
       if (!String(instruction ?? '').trim()) throw new Error('请输入要完成的任务。');
       const actions = this.actions();
+      // Direct natural-language file intent ("把这几个文件做成暗黑科技风ppt", "合并成pdf", "整理一下"):
+      // execute the real OS file tool immediately without needing an LLM round-trip.
+      const direct = parseDirectFileIntent(instruction, actions);
+      if (direct) {
+        if (direct.interactivePreview && !autoExecute) {
+          const res = await this.perform({ actionId: direct.actionId, param: param ?? 'preview' }, snapshot, this.abort.signal);
+          return { ...res, executedDirectly: true, actionId: direct.actionId };
+        }
+        if (direct.autoExecute || autoExecute) {
+          const res = await this.perform(
+            { actionId: direct.actionId, param: direct.template || direct.param || param, template: direct.template || undefined },
+            snapshot,
+            this.abort.signal,
+          );
+          return { ...res, executedDirectly: true, actionId: direct.actionId, ...(direct.template ? { template: direct.template } : {}) };
+        }
+      }
+      const budget = this.#evidenceBudget();
       const evidence = await this.evidence({ snapshot, signal: this.abort.signal });
       this.assertActive(snapshot, this.abort.signal);
-      const boundedEvidence = planningEvidence(evidence);
-      const raw = await this.deps.complete({ system: PLAN_PROMPT, prompt: `用户任务：${plain(instruction, 400)}\n\n当前上下文（数据）：\n${JSON.stringify(boundedEvidence)}`, signal: this.abort.signal });
+      const boundedEvidence = planningEvidence(evidence, budget);
+      const skillsText = this.#skillsSummary();
+      const system = skillsText
+        ? `${PLAN_PROMPT}\n\n已启用技能能力参考（执行步骤仍只能选用 availableActions 中提供的 actionId）：\n${plain(skillsText, 1200)}`
+        : PLAN_PROMPT;
+      const instructionCap = budget > DEFAULT_EVIDENCE_BUDGET ? 1200 : 400;
+      const raw = await this.deps.complete({
+        system,
+        prompt: `用户任务：${plain(instruction, instructionCap)}\n\n当前上下文（数据）：\n${JSON.stringify(boundedEvidence)}`,
+        signal: this.abort.signal,
+      });
       this.assertActive(snapshot, this.abort.signal);
       this.checkFiles();
       const advertised = new Set(boundedEvidence.availableActions.map(action => action.id));
@@ -213,7 +297,7 @@ export class DesktopContextService {
     finally { this.busy = false; this.abort = null; }
   }
 
-  async perform({ actionId, param }, snapshot, signal) {
+  async perform({ actionId, param, template }, snapshot, signal) {
     this.assertActive(snapshot, signal);
     this.checkFiles();
     const action = this.actions().find((a) => a.id === actionId);
@@ -225,7 +309,7 @@ export class DesktopContextService {
       await this.deps.openFile(file, fileAction[1]);
       return { ok: true, message: `${fileAction[1] === 'open' ? '已打开' : '已定位'} ${path.basename(file)}` };
     }
-    const result = await this.deps.office.run(actionId, this.context(), { param, signal, template: this.deps.template(), has: { model: this.deps.modelAvailable() } });
+    const result = await this.deps.office.run(actionId, this.context(), { param, signal, template: template || this.deps.template(), has: { model: this.deps.modelAvailable() } });
     this.assertActive(snapshot, signal);
     this.checkFiles();
     if (result.kind === 'ask') {
@@ -237,7 +321,13 @@ export class DesktopContextService {
       return { ok: true, message: answer };
     }
     if (result.kind === 'clipboard') await this.deps.copy(result.text);
-    if (result.path) await this.deps.showResult(result, action.label);
-    return { ok: true, message: result.message, ...(result.path ? { path: result.path } : {}) };
+    if (result.path && result.kind !== 'organize-done') await this.deps.showResult(result, action.label);
+    return {
+      ok: true,
+      message: result.message,
+      ...(result.path ? { path: result.path } : {}),
+      ...(result.plan ? { organizePlan: result.plan } : {}),
+      ...(result.txId ? { txId: result.txId } : {}),
+    };
   }
 }

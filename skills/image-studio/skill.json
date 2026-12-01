@@ -1,0 +1,18 @@
+{
+  "id": "image-studio",
+  "name": "本地 AI 图片处理工坊",
+  "name_en": "Offline AI Image Studio",
+  "description": "离线 ONNX 智能抠图（RMBG-1.4）、4× 超分修复（Real-ESRGAN）、智能去水印（LaMa）与像素级直接修图，外加无损压缩与拼长图。",
+  "description_en": "Local ONNX background removal (RMBG-1.4), 4x super-resolution (Real-ESRGAN), watermark inpainting (LaMa), and composable RGBA pixel editing with lossless PNG export.",
+  "category": "image",
+  "version": "1.0.0",
+  "models": ["rmbg-1.4", "realesrgan-x4", "lama-inpaint", "qwen3.5-9b-fused", "qwen3.5-4b-fused"],
+  "triggers": ["抠图", "去背景", "透明底", "超分", "放大", "高清修复", "去水印", "消除", "压缩图片", "修图", "改图", "像素修图", "裁剪图片", "旋转图片", "remove background", "upscale", "inpaint", "image edit", "crop image"],
+  "actions": [
+    { "id": "image.edit", "label": "离线像素级直接修图", "risk": "safe" },
+    { "id": "image.rmbg", "label": "AI 智能抠图去背景 (RMBG-1.4)", "risk": "safe" },
+    { "id": "image.upscale", "label": "AI 4× 高清超分修复 (Real-ESRGAN)", "risk": "safe" },
+    { "id": "image.inpaint", "label": "AI 智能去水印 / 消除区域 (LaMa)", "risk": "safe" },
+    { "id": "images.shrink", "label": "智能压缩图片", "risk": "safe" }
+  ]
+}

@@ -1,106 +1,224 @@
-# 指点 ZhiDian · v0.5
+<div align="center">
 
-[![Release v0.5.0](https://img.shields.io/github/v/release/misakamikotoghr-5205/ZhiDian-Open?style=flat-square&color=2563eb)](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v0.5.0)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-16a34a?style=flat-square)](LICENSE)
-[![Base Model: Qwen3.5](https://img.shields.io/badge/Base_Model-Qwen3.5--0.8B_%2F_4B-7c3aed?style=flat-square)](https://huggingface.co/Qwen/Qwen3.5-0.8B)
-[![MCP Server](https://img.shields.io/badge/MCP-Stdio_Server-0891b2?style=flat-square)](bin/zhidian-mcp.mjs)
+# ZhiDian (指点) v1.0.0
 
-> **Screen-Native Offline Desktop AI Office Agent for Windows** — Press **F8**, drag over desktop or Explorer files to bind real file handles via Windows Shell COM + Z-order occlusion clipping, and run 20+ deterministic Office/PDF/Sheet conversions locally with custom **Qwen3.5 LoRA** adapters (`office-small-lora.gguf` 3.4 MB & `zhidian-pointer-qwen3.5-0.8b.gguf` 12.2 MB). Zero cloud upload required.
+**Local-First Spatial Desktop AI Workbench · 7 Strict-CSP Studios · Offline Qwen3.5 4B/9B · Cross-Platform Headless MCP**
 
-面向 Windows 的本地办公助手：按 **F8**，框住桌面或资源管理器里的几个文件，再选择办公动作。模型理解任务，文件转换由本地程序按模板完成。
+**English** | **[中文文档 (README.zh-CN.md)](README.zh-CN.md)**
 
-- **发行版与演示视频下载（GitHub Releases）**：[v0.5.0 Release（含双 LoRA GGUF 权重、1080p 虚拟机全流程演示视频与离线安装包）](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v0.5.0)
-- **实测基准报告**：[docs/benchmarks.md](docs/benchmarks.md) · **训练复现说明**：[train/office-v05/README.md](train/office-v05/README.md) · **在线工作台源码**：[studio/app.py](studio/app.py)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Node >= 22.13](https://img.shields.io/badge/Node-%3E%3D22.13-339933.svg)](package.json)
+[![Strict CSP](https://img.shields.io/badge/CSP-style--src%20'self'%20Zero%20innerHTML-0ea5e9.svg)](#architecture--safety-invariants)
+[![Opaque E2E](https://img.shields.io/badge/Opaque%20E2E-194%20Tests-10b981.svg)](docs/benchmarks.md)
 
----
-
-## 核心特性 / Highlights
-
-- **Windows Shell 真实文件几何绑定（防顶层窗口遮挡）**：直接通过 Windows Shell COM 读取桌面与资源管理器可见项的真实路径与屏幕矩形，并裁剪顶层窗口 Z-order 遮挡区域——不靠截图 OCR 猜文件名，也不会误抓被前景窗口挡住的后台文件。
-- **小模型规划意图 + 确定性引擎保排版**：内置商务、简洁、暖色三套原生可编辑主题，由确定性代码完成 PPTX 分页续表头、Word 样式重排、PDF 页码提取/拆分/合并与表格汇总，零数字篡改、不覆盖原文件。
-- **端侧双 LoRA 轻量适配器（单卡消费级 GPU 可复现）**：
-  - `models/office-small-lora.gguf`（3.4 MB，Rank-8）：面向 `Qwen/Qwen3.5-0.8B` 的中文办公动作规划适配器，76 题留出集严格 JSON 率 **100%**（`76/76`），动作与有效参数准确率从基座 `51.3%` 提升至 **88.2%–89.5%**。
-  - `models/zhidian-pointer-qwen3.5-0.8b.gguf`（12.2 MB）：一趟同时输出回答与界面元素坐标的屏幕副光标适配器，4 核纯 CPU 推理耗时相比两趟精确定位缩短约 **65%–70%**，驱动独立 AI 副光标直指目标行而不抢占物理鼠标。
-- **内置标准 MCP Server**：通过 `npx zhidian-mcp`（[bin/zhidian-mcp.mjs](bin/zhidian-mcp.mjs)）向 Claude Desktop、Cursor 等外部客户端暴露本地确定性文档转换能力。
+</div>
 
 ---
 
-## 打开和使用
+**ZhiDian** turns your cursor into an offline, local-first AI workbench. Press **`F8`** on Windows to frame files or any window region — including **100%-occluded background layers via full stacked-window `overlappingLayers` & `.layer-switch`** — and issue **zero-switch natural-language desktop actions** (auto-routed via `parseDesktopActionIntent()` or locked with the purple **`AI Command Control`** toggle, with live HWND UIA capture, automatic focus release, idle-mode high-risk confirmation, and a live global **`Esc` + `24 px` physical mouse kill-switch**), or launch **7 deterministic strict-CSP studios** (interactive PPTX with native OOXML charts, reversible live-formula XLSX analytics & `@1/@2` dual-window cross-check, ONNX + RGBA image editing, contract redline diff, 4-mode rollback file organization, opt-in 8-second auto-archiver memory hub disabled by default in Settings, and guarded Computer Use).
 
-1. 将完整离线包解压到 D 盘、G 盘等位置，双击 `Zhidian.exe`，保留旁边的 resources、DLL 和模型文件。
-2. 打开桌面或目标文件夹，按 **F8**，拖框覆盖文件的图标和名称。无需提前选中文件或拖入软件。
-3. 在约 340 像素宽的小卡片中核对文件，直接选动作，或输入任务。自然语言方案经点击执行后运行。
-4. 输出放在原文件旁；无权限时放到“文档/Zhidian”，不覆盖原文件。
-5. 基本设置只有语音开关和折叠的高级设置。高级设置包含输出模板、模型扩展目录、快捷键和可选服务。
+Not on Windows or don't want to download a multi-GB model first? All 7 studio engines are **100% Electron-free pure Node.js**, so you can launch the **15-second local browser playground (`npm run demo`)**, run the **cross-platform headless MCP server** (`Claude Code` / `Cursor` / `Hermes Agent`), or install the **pure-Python Hermes plugin** on macOS, Linux, or Windows right now.
 
-启动不会因为没有联网服务而自动弹出大设置窗口。全部快捷键被占用时会显示快捷键设置。
+---
 
-## 截图与真实文件
+## Visual Proof & v1.0.0 Video Suite (1080p)
 
-截图模式支持左键点击确认截图、左键拖拽框选；右键取消当前截图模式，Esc取消仍然保留。已截取的引用可通过引用上的关闭按钮或Backspace移除。
+> To keep `git clone ZhiDian-Open` fast (~25 MiB), the 5 v1.0.0 launch videos and 4 GGUF LoRA weights are hosted directly on **[GitHub Release `v1.0.0`](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/tag/v1.0.0)** (and also reproducible locally under `promo/`).
 
-截图时，程序同时读取 Windows Shell 提供的真实文件身份，以及图标和名称的位置。框选矩形与这些位置相交后才把文件交给办公工具，路径不由模型猜测。
+| Video Asset | Format | What It Shows |
+| --- | --- | --- |
+| [**v1.0 Launch Film (EN)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-launch-trailer-en.mp4) (`promo/zhidian-v1-launch-trailer-en.mp4`) | `76s · 1080p30 · Remotion 4` | Full 8-chapter English feature launch film: Z-order occluded CU & 24px kill-switch, F8 4-mode organizer, 8s auto-archive hub, ONNX cutout/4×/inpaint split-sliders, Office trio + `@1/@2` + 6 skills, `4B/9B IQ3_XS` cliff, MCP & Hermes |
+| [**v1.0 Launch Film (ZH)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-launch-trailer-zh.mp4) (`promo/zhidian-v1-launch-trailer-zh.mp4`) | `76s · 1080p30 · Remotion 4` | Full 8-chapter Chinese feature launch film for Bilibili / ModelScope / Juejin |
+| [**Real Windows 11 Live Test Video**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-real-desktop-demo.mp4) (`promo/zhidian-v1-real-desktop-demo.mp4`) | `1080p30 · Live Capture` | Genuine Win11 Electron `45.3.1`, offline `llama-server.exe` `Qwen3.5-4B` vision audit, `npm run demo`, headless MCP & baseline 543-test video capture (current post-hardening suite: **561 passed, 0 failed, 2 skipped**) + **148** desktop / **194** combined 4-tier opaque E2E |
+| [**15s Social Hooks (16:9 EN / 9:16 ZH)**](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-x-hook-15s.mp4) (`promo/zhidian-v1-x-hook-15s.mp4`) | `15s · 1080p30 · Remotion 4` | Muted-first X/Reddit horizontal hook + [9:16 vertical ZH hook](https://github.com/misakamikotoghr-5205/ZhiDian-Open/releases/download/v1.0.0/zhidian-v1-xhs-vertical-15s.mp4) (`promo/zhidian-v1-xhs-vertical-15s.mp4`) |
+| [**Full 7-Act Operation Walkthrough**](promo/zhidian-v06-operation-demo.mp4) | `130s · 1080p30 · Real Artifacts` | Uncut 7-act interactive studio workflow producing real `.pptx`, `.xlsx`, `.png`, HTML & `SKILL.md` (verified by `T4-SC-06` opaque E2E) |
 
-- 支持资源管理器当前可见文件和 Windows 桌面，包括桌面 UI Automation 不提供图标的情况。
-- 同名歧义、未解析图标、虚拟位置、文件已移走会提示；混合框选含歧义时不执行部分文件。
-- 快照过期、文件变化后需重新按 F8。
-- 网页截图或聊天中的文件图片不会自动变成本地文件。
-- 常用界面和模型工具列表已移除任意窗口按钮点击、填写、滚动等通用软件控制。
+| Interactive PPT Studio + Real OOXML Native Chart Viewer | `@1` Excel × `@2` Word Dual-Cursor Mismatch Audit |
+| :---: | :---: |
+| ![PPT Studio & Live OOXML Chart Viewer](docs/assets/en-ppt-studio.png) | ![Dual-Window @1/@2 Cross-Check & AI Secondary Cursor](docs/assets/en-sheet-crosscheck.png) |
+| **Occluded Layer #2 Computer Use + Kill-Switch + Save-as-Skill** | **ONNX + RGBA Composable Image Studio Split Slider** |
+| ![Occluded Layer Computer Use & Save as Skill](docs/assets/en-cu-killswitch.png) | ![AI Image Studio RGBA Split Slider](docs/assets/en-image-studio.png) |
 
-## 自动模型与功能范围
+<details>
+<summary>More 1080p captures (Contract Redline Diff Studio & Smart Organizer / Auto-Archiver Memory Hub)</summary>
 
-完整离线包包含 Qwen3.5 **0.8B 小模型**、**4B 大模型**、视觉投影器和 llama.cpp 运行时，构建时下载并校验。启动从软件目录读取，不要求用户下载，也不把权重复制到 C 盘。已移除 2B 中档。
+| Contract Redline Diff Studio (`#diffstudio`) | 4-Mode Smart Organizer & 8s Auto-Archiver Memory Hub |
+| :---: | :---: |
+| ![Contract Redline Diff Studio](docs/assets/en-redline-diff.png) | ![Smart Organizer & Auto-Archiver Memory Hub](docs/assets/en-organizer-archive.png) |
 
-默认自动选择：物理内存至少约 15 GiB、可用内存至少 7 GiB 时优先大模型，其余用小模型。自动推荐在本次运行中保持稳定。高级设置可手动指定0.8B或4B；手动选择优先，保存目录不会覆盖它。若指定模型缺失，会提示检查文件，不会悄悄改用其他模型。CPU运行时可用，不要求独立显卡。
+</details>
 
-| 档位 | 办公动作 |
-|---|---|
-| 小模型 | 转/合并 PDF、生成 PPT、Word 排版、PDF 拆分、PDF 页码提取、合并表格、图片压缩、选中文字排版 |
-| 大模型 | 小模型全部动作，以及 PDF 转 Word/提取文字、Word 提取文字/转 Markdown、文本文件排版、表格转 XLSX/CSV、翻译、润色、摘要、图片文字识别 |
+---
 
-显示和执行两端均检查档位限制。确定性文件工具不需要等待模型加载，自然语言理解需要模型就绪。大模型是固定版本的原始量化模型；小模型办公 LoRA 的训练范围和实际评测见 `train/office-v05`，不能理解为通用办公能力保证。
+## 3-Path Quickstart
 
-高级设置可更改模型扩展目录，不移动或删除已有文件。支持直接选择放有GGUF的文件夹，也支持包含models子文件夹的上级目录；同名且完整的外部文件优先，未提供的模型文件可使用内置版本。设置显示当前模型文件的实际路径。`ZHIDIAN_LOCAL_DIR` 环境变量优先于界面设置。
+### Path 1: 15-Second Zero-Install Browser Playground (macOS / Linux / Windows · Zero GPU)
 
-**模型下载入口始终保留在「高级设置 → 本地模型 → 下载模型」中**。无模型的软件包可先保存下载目录，再选择0.8B或4B及下载源，点击「下载并安装」，补齐模型、视觉投影器及缺失的运行时。已齐全的文件会复用；支持查看进度、取消及重试，关闭设置窗口后可重新打开继续管理下载。下载不会改变上方「使用模型」的自动/手动选择，也不会在首次启动时自动联网下载。
+Experience all **7 real, unmodified strict-CSP studios** locally on `127.0.0.1` with bundled sample fixtures (`.docx`, `.xlsx`, `.pdf`, `.png`, contracts) — no Electron binary download and no GPU required:
 
-## 按规则写入模板
+```bash
+git clone https://github.com/misakamikotoghr-5205/ZhiDian-Open.git
+cd ZhiDian-Open
+npm ci --ignore-scripts
+npm run demo
+# Opens local loopback playground at http://127.0.0.1:47610
+```
 
-内置商务、简洁、暖色三套主题。Word、PDF、PPT 和表格输出使用一致的字体、颜色、层级规则。
+### Path 2: Cross-Platform Headless MCP Server & Hermes Agent Plugin (macOS / Linux / Windows)
 
-- PPT 读取 Word、Markdown、纯文本和 PDF 文字，按标题和段落填入可编辑文本框。长表分页、宽表分列，重复表头及关键列，保留原生表格。
-- 没有可提取文字的 PDF 扫描页保留图片，明确提示“文字不可编辑”。
-- 长段落采用页面节选加完整备注，避免静默丢失内容。
-- Word 统一字体、层级、行距与表格表头，另存一份。
-- 表格统一标题行、筛选与冻结首行，主要处理值，不保证保留全部公式、宏或复杂格式。
+Use ZhiDian's deterministic office/document engines directly from **Claude Code**, **Cursor**, **Claude Desktop**, or **Hermes Agent** — completely offline, workspace-sandboxed, and read-only/dry-run by default:
 
-模型理解“做什么”，排版、分页和保存由程序按规则完成。0.5 暂不提供任意外部 PPT 模板的占位符映射。
+```bash
+# Run standalone headless MCP server (workspace-confined, no Electron required)
+node bin/zhidian-mcp.mjs --standalone --workspace ./my-docs
 
-## 语音与联网
+# Optional: opt in to write transforms (otherwise strictly read-only / dry-run)
+node bin/zhidian-mcp.mjs --standalone --workspace ./my-docs --allow-write
+```
 
-语音默认关闭，需要在高级设置连接本机 Whisper 兼容服务或云端语音 API。录音转为可编辑草稿，经发送才执行。完整包不包含语音识别权重。
+- **Standalone Headless MCP Tools (6 deterministic tools)**: `zhidian_diff_compare`, `zhidian_sheet_analyze`, `zhidian_ppt_blueprint`, `zhidian_image_inspect`, `zhidian_organize_plan`, `zhidian_list_skills`.
+- **Live Desktop MCP Tools (8 spatial tools when Windows ZhiDian Desktop is running)**: `list_referents`, `get_referent`, `point_at`, `get_app_context`, `propose_app_actions`, `list_skills`, `identify_screen_layer`, `list_active_files`.
+- **Claude Code quick-add**:
+  ```bash
+  claude mcp add zhidian -- node /abs/path/to/ZhiDian-Open/bin/zhidian-mcp.mjs --standalone --workspace /abs/path/to/workspace
+  ```
+- **Hermes Agent Plugin (Pure Python 3.11+ stdlib, zero external deps)**: See [`misakamikotoghr-5205/hermes-zhidian-workbench`](https://github.com/misakamikotoghr-5205/hermes-zhidian-workbench) (guarded by `agent.file_safety` + workspace containment, zero `/tmp` literals, optional secret-scoped desktop bridge).
 
-办公模型默认本机运行。可选联网模型由用户配置并开启，界面显示服务来源。文档和文件名作为数据处理，模型只能从已提供的动作中选择。
+### Path 3: Full Windows 11 Offline Desktop App
 
-## 开发与离线构建
+Requires **Node.js `>= 22.13.0`**:
 
-需要 Node.js 22.12 以上。源码不直接存放数 GB 的基础权重，构建器按固定版本和 SHA256 获取；发行包必须包含全部离线文件。
-
-```powershell
+```bash
 git clone https://github.com/misakamikotoghr-5205/ZhiDian-Open.git
 cd ZhiDian-Open
 npm ci
 npm test
-# 国内可选：$env:ZHIDIAN_BUILD_SOURCE='hfmirror'
+npm start
+```
+
+Build a self-contained offline bundle with pinned SHA-256 verification (`llama.cpp b12110` + default `Qwen3.5-4B` + automatic LoRA adapter fetch/verification; pass `--allow-missing-adapters` in slim pre-release environments):
+
+```bash
+# Optional China mirror: ZHIDIAN_BUILD_SOURCE=hfmirror (or modelscope)
 npm run bundle
 node build/bundle-local.mjs --verify-only
 npm run package
 ```
 
-构建要求已提交的办公适配器及 `models/office-adapter.json` 校验清单，缺少时拒绝生成“已训练离线包”。调试界面可运行 `npm run rehearse`，这是明确标注的排练脚本，不能作为模型效果证据。
+---
 
-版本说明与验证范围见 [0.5 发布说明](docs/releases/v0.5.0.md)。本轮实机验证针对 Windows；其他系统基础代码保留，但文件区域绑定只在 Windows 验证。
+## Architecture & Safety Invariants
 
-## 开源许可 / License
+ZhiDian strictly decouples **LLM intent/planning** from **deterministic execution**. The model never writes raw Office XML or bypasses safety gates.
 
-本项目源码与自训 LoRA 适配器采用 [Apache License 2.0](LICENSE) 开源；基座模型遵循 Qwen 官方许可协议（见 [models/LICENSE-Qwen.txt](models/LICENSE-Qwen.txt)）。
+```mermaid
+flowchart LR
+  subgraph Capture["Spatial Capture & OS Layer (Windows Native)"]
+    F8["F8 Frame / Clipboard / @1 @2 Pins"]
+    ZOrder["Multi-Scale Template Match\n+ Win32 EnumWindows & DWMWA_CLOAKED"]
+    Shell["Shell COM File Handles\n& Active Document Watcher"]
+    F8 --> ZOrder
+    F8 --> Shell
+  end
+
+  subgraph Brain["Local Offline Inference (llama.cpp b12110)"]
+    Models["Qwen3.5 4B / 9B + GGUF LoRAs\n(or local Pruned+Fused IQ3_XS)"]
+    MCP["MCP Server\n8 Live Spatial Tools (127.0.0.1)\n+ 6 Standalone Headless Studio Tools"]
+  end
+
+  subgraph Studios["7 Strict-CSP Electron-Free Studios (Pure Node)"]
+    S1["1. PPT Blueprint & OOXML Charts"]
+    S2["2. Sheet Analytics & Live Formulas"]
+    S3["3. ONNX + 4-Stage RGBA Image"]
+    S4["4. Contract Redline Diff"]
+    S5["5. Guarded Computer Use & Skills"]
+    S6["6. 4-Mode Organizer + Rollback"]
+    S7["7. Opt-in 8s Auto-Archiver Hub"]
+  end
+
+  subgraph Safety["Hardened Safety Boundaries"]
+    Kill["Step-Confirm Default · High-Risk Pause\nEsc & 24px Physical Mouse Kill-Switch"]
+    CSP["Strict CSP style-src 'self'\nZero innerHTML · Zero eval"]
+    Sandbox["Workspace realpath Sandbox\nNo .. / Symlink / UNC / Device Paths"]
+  end
+
+  Capture --> Brain
+  Brain --> Studios
+  Studios --> Safety
+  MCP --> Studios
+```
+
+### The 7 Built-in Interactive Studios
+
+| # | Studio | Core Engine (`src/`) | What It Does Deterministically |
+| --- | --- | --- | --- |
+| 1 | **Interactive PPT Blueprint (`#pptstudio`)** | `ppt-blueprint.js`, `pptx-blueprint.js`, `pptx-inspect.js` | Frame mixed `.docx`/`.xlsx`/`.pdf`/`.png` files → live blueprint across 8 designer themes → multi-turn NL edits + self-audit repair → native editable `.pptx` with OOXML charts & pure-Node `inspectPptx()` preview. |
+| 2 | **Formula Sheet & `@1/@2` Audit (`#sheetstudio`)** | `table-analytics.js`, `sheet-studio.js`, `sheet.js` | Financial KPI & outlier profiling, pure-SVG bar/line/donut charts, reversible filter Undo/Reset (`c:sheetstudio:undo`) + explicit `>60`-row preview truncation notice, allowlisted live Excel formulas (`<f>SUM`/`AVERAGE`), and dual-pin `@1` Excel × `@2` Word cross-checking with secondary `#aicursor` highlighting. |
+| 3 | **Composable AI Image Studio (`#imgstudio`)** | `image-pipeline.js`, `image-studio.js`, `image-models/runner.js` | Optional local ONNX (`RMBG-1.4` cutout, `RealESRGAN_x4plus` 4× tiled upscale, `LaMa` masked inpaint) + 4-stage RGBA compositing, keyboard-accessible split-slider before/after preview, true toggleable `Brighten`/`Sharpen` presets, and 1-click insert into PPT Studio. |
+| 4 | **Contract Redline Diff (`#diffstudio`)** | `doc-diff.js`, `diff-service.js` | Bounded-LCS clause/token diffing, legal/financial risk triage (penalties, amounts, deadlines), interactive prompt handling, XSS-hardened redline HTML/Markdown/PDF export, and 1-click review deck generation. |
+| 5 | **Hybrid Computer Use & Skill Authoring (`#cuplan`)** | `screen-match.js`, `computer-use.js`, `cu-runtime.js`, `windows-layers.js` | Returns full stacked-window `overlappingLayers` (incl. 100%-occluded Layer #2) with `#layercard .layer-switch` (`c:layer:select`), zero-switch NL routing (`parseDesktopActionIntent`) + purple `AI Command Control` toggle + continuous `#cuplan` replanning, live target `HWND` UIA fetching + automatic focus release, transparent payload preview (`st.text`/`st.keys`) + per-step Run & Skip (`c:cu:updateWorkflowStep` risk re-check), HiDPI `#aicursor`, idle-mode `paused_high_risk` confirmation, refcounted live global `Esc` + `24 px` physical mouse kill-switch, and unique-slug `SKILL.md` authoring. |
+| 6 | **4-Mode Smart File Organizer (`#orgcard`)** | `file-classifier.js`, `organize.js` | Classifies framed files via fast rules + optional local LLM fallback across 4 modes (`category` / `project` / `date` / `custom`), previews collision-safe moves with 2-phase atomic apply and one-click undo. |
+| 7 | **Opt-In 8-Second Auto-Archiver Memory Hub (`#archivememory`)** | `active-files.js`, `auto-archiver.js` | **Disabled by default (`DEFAULTS.archive.enabled = false`, explicit opt-in in Settings)**; watches active Office/WPS/PDF/editor documents read-only, and when enabled triggers a non-intrusive 8-second countdown (auto-extended when changing category) after document close & lock release, indexes text excerpts, and supports one-click rollback or weekly report PPT generation. |
+
+---
+
+## Quantization Cliff & Model Benchmarks (Honest Synthetic Gate Data)
+
+Full methodology, SHA-256 manifests, and per-run JSON logs are in **[`docs/benchmarks.md`](docs/benchmarks.md)** and [`train/v06-colab/results/`](train/v06-colab/results/).
+
+### Structural Pruning (32→28 Layers, 248K→131K Vocab) + `imatrix` Quantization Cliff (`N = 64` Synthetic Gate)
+
+Every candidate was booted on live `llama-server b12110` (CUDA L4) and gated on `N = 64` held-out synthetic tasks (`40` File-Ops + `24` Computer-Use; pass thresholds: Valid JSON ≥ 95%, File-Ops ≥ 90%, CU ≥ 85%):
+
+| Tier & Quant | Model + `Q8_0 mmproj` | vs Unpruned Q4_K_M + 2 LoRAs | Valid JSON | File-Ops (40) | Computer-Use (24) | Overall (64) | Avg Latency | Gate |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **4B** `IQ2_S` | 1.65 GB (`1.29 + 0.37`) | -52.8% | 93.75% | 85.00% | **54.17%** | 73.44% | 488.7 ms | **FAIL** |
+| **4B** `IQ2_M` | 1.73 GB (`1.37 + 0.37`) | -50.6% | 100.00% | 100.00% | **75.00%** | 90.62% | 499.9 ms | **FAIL** |
+| **4B `IQ3_XS`** | **2.00 GB** (`1.63 + 0.37`) | **-42.9%** (0 external LoRA) | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **522.4 ms** | **PASS** |
+| **9B** `IQ2_M` | 3.38 GB (`2.76 + 0.62`) | -49.7% | 100.00% | 92.50% | **83.33%** | 89.06% | 697.5 ms | **FAIL** |
+| **9B `IQ3_XS`** | **3.89 GB** (`3.26 + 0.62`) | **-42.1%** (0 external LoRA) | **100.00%** | **100.00%** | **95.83%** | **98.44%** | **748.6 ms** | **PASS** |
+| **9B** `IQ3_M` | 4.04 GB (`3.41 + 0.62`) | -39.9% | 100.00% | 100.00% | 100.00% | 100.00% | 769.7 ms | PASS |
+
+### Published Standalone GGUF LoRA Adapters (`N = 80` Synthetic Gate)
+
+Mounted directly on upstream `unsloth/Qwen3.5-4B-GGUF` and `unsloth/Qwen3.5-9B-GGUF` (Model Cards: [`docs/model-cards/huggingface-README.md`](docs/model-cards/huggingface-README.md) · [`docs/model-cards/modelscope-README.md`](docs/model-cards/modelscope-README.md)):
+
+| Adapter | Base Model | Size | Base Exact | LoRA Exact | Delta | Valid JSON |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `zhidian-v06-computer-use-lora.gguf` | `Qwen/Qwen3.5-4B` | 40.5 MiB | 46.25% | **100.00%** | **+53.75 pp** | 100.0% |
+| `zhidian-v06-file-ops-lora.gguf` | `Qwen/Qwen3.5-4B` | 40.5 MiB | 93.75% | **98.75%** | +5.00 pp | 100.0% |
+| `zhidian-v06-9b-computer-use-lora.gguf` | `Qwen/Qwen3.5-9B` | 55.5 MiB | 46.25% | **100.00%** | **+53.75 pp** | 100.0% |
+| `zhidian-v06-9b-file-ops-lora.gguf` | `Qwen/Qwen3.5-9B` | 55.5 MiB | 100.00% | **100.00%** | +0.00 pp | 100.0% |
+
+---
+
+## Honest Failure Boundaries & Limitations
+
+- **Synthetic regression gates ≠ real-world desktop benchmarks**: The `N = 64` and `N = 80` numbers verify structured JSON schema fidelity after pruning/quantization/LoRA training. They are **not** OSWorld or ScreenSpot scores, and complex unseen third-party UIs still require human confirmation (hence Step-Confirm default and the `24 px` kill-switch).
+- **Fused weights are reproducible local builds, not pre-hosted GGUFs**: Public Hubs & Release `v1.0.0` ship the **4 verified GGUF LoRA adapters** (`40.5 MiB` × 2 + `55.5 MiB` × 2 = `192.1 MiB` total) compatible with upstream public Qwen3.5 GGUFs. The `2.00 GB` / `3.89 GB` `IQ3_XS` fused single-file models are marked `localOnly: true` and built via [`train/v06-colab/`](train/v06-colab/README.md).
+- **Platform split**: Screen-layer occlusion (`EnumWindows` + `DWMWA_CLOAKED`), Shell COM desktop icon binding, and UIA/SendInput Computer Use are **Windows-native**. macOS and Linux users get the 15-second `npm run demo` studio playground, cross-platform headless MCP server, and pure-Python Hermes Agent plugin.
+- **CPU latency**: The `522 ms` / `748 ms` latencies above were measured on an NVIDIA L4 GPU; pure-CPU laptops run slower depending on core count and RAM bandwidth.
+
+---
+
+## Verification & Testing
+
+- **Pure-Node Unit & Security Suite (`npm test`)**: **561 passed, 0 failed, 2 skipped** (`563` total across `18` suites / `40` test files; 2 Linux environment skips: Windows PowerShell parser test & missing LibreOffice `soffice`) — runs natively on Windows & Linux without downloading Electron.
+  - *Video baseline note*: Pre-rendered launch videos were recorded at the baseline 543-test v1.0.0 build; post-audit hardening & stacked-layer NL control tests expanded the passing unit suite to **561 passed, 0 failed, 2 skipped**.
+- **Dual-Track 4-Tier Opaque-Box E2E Harness**: **148 desktop app tests** (`122` baseline + `26` v1.0 / Anti-Human-UX hardening; `5/5` `--self-check` anti-cheat + strict-CSP Chromium gates) + **46 platform-deliverable tests** = **194 combined opaque-box E2E tests** (`10/10` self-check gates).
+
+```bash
+# 1. Pure-Node unit & security test suite (561 passed, 0 failed, 2 skipped; 563 total)
+npm test
+
+# 2. 4-tier Opaque-Box E2E harness (148 desktop tests, 5-gate anti-cheat + strict-CSP Chromium check)
+python3 -B test/e2e/opaque/run_all.py --self-check
+python3 -B test/e2e/opaque/run_all.py --list
+```
+
+## License & Project Docs
+
+- Source code & ZhiDian LoRA adapters: **[Apache-2.0](LICENSE)** · Attribution & third-party notices: **[`NOTICE`](NOTICE)**
+- Upstream Qwen3.5 model attribution: [`models/LICENSE-Qwen.txt`](models/LICENSE-Qwen.txt)
+- Release notes & installers: [`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md) · [`docs/releases/desktop-installers.md`](docs/releases/desktop-installers.md) · [`CHANGELOG.md`](CHANGELOG.md)
+- Contributing & Security: [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)

@@ -1,0 +1,22 @@
+{
+  "task": "file-ops",
+  "tier": "basic",
+  "baseModel": "Qwen/Qwen3.5-4B",
+  "gpu": "NVIDIA L4",
+  "loadIn4Bit": false,
+  "rank": 16,
+  "trainableParams": 21233664,
+  "steps": 600,
+  "lossFirst": 1.4476,
+  "lossLast": 0.0,
+  "evalCount": 80,
+  "baseValidJsonPct": 100.0,
+  "baseExactAccuracyPct": 93.75,
+  "validJsonPct": 100.0,
+  "exactAccuracyPct": 98.75,
+  "deltaExactAccuracyPct": 5.0,
+  "adapterFile": "zhidian-v06-file-ops-lora.gguf",
+  "size": 42485376,
+  "sha256": "1b4f32776666ef0a22cbbc0272163c26e5c2368790dfa661b07aee683ebf512e",
+  "seconds": 2568.9
+}

@@ -1,0 +1,22 @@
+{
+  "task": "computer-use",
+  "tier": "basic",
+  "baseModel": "Qwen/Qwen3.5-4B",
+  "gpu": "NVIDIA L4",
+  "loadIn4Bit": false,
+  "rank": 16,
+  "trainableParams": 21233664,
+  "steps": 400,
+  "lossFirst": 0.9145,
+  "lossLast": 0.0302,
+  "evalCount": 80,
+  "baseValidJsonPct": 100.0,
+  "baseExactAccuracyPct": 46.25,
+  "validJsonPct": 100.0,
+  "exactAccuracyPct": 100.0,
+  "deltaExactAccuracyPct": 53.75,
+  "adapterFile": "zhidian-v06-computer-use-lora.gguf",
+  "size": 42485376,
+  "sha256": "97cab8e99bd7d2d2d1321774d31f393a52dc07d16fd6082b9e7bcc261962879c",
+  "seconds": 3324.7
+}

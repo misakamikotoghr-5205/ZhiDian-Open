@@ -1,5 +1,7 @@
 # 三分钟演示稿
 
+> **历史归档文档（Archived / Legacy v0.4–v0.5 Script）**：本演示稿对应早期 `Qwen3.5-0.8B`（`0.74 GB`）版本，已由 **ZhiDian v1.0.0** 全面升级替代（现采用双档 `Qwen3.5-4B / 9B`、七大严格 CSP 交互式工坊、叠放图层自然语言操控与跨平台无头 MCP）。最新功能与实测边界请见 [`README.zh-CN.md`](../README.zh-CN.md)、[`docs/releases/v1.0.0.md`](releases/v1.0.0.md) 与 [`docs/benchmarks.md`](benchmarks.md)。
+
 一句话：**「指点」给鼠标指针装上一个跑在本机的小模型。指一下，问一句，AI 再用它自己的光标指回来。不联网，普通笔记本就能跑。**
 
 ## 上台前（提前一天做完）

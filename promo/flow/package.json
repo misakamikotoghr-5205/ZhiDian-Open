@@ -1,0 +1,18 @@
+{
+  "name": "zhidian-flow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An animated flowchart of how 指点 works, made with Remotion.",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx Flow ../zhidian-flow.mp4 --crf=23",
+    "still": "remotion still src/index.jsx Flow"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.543",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.543"
+  }
+}

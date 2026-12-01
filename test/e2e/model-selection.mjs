@@ -107,8 +107,8 @@ try {
 
 
   const expectedFile=path.join(fixture,'Qwen3.5-4B-Q4_K_M.gguf');
-  await evaluate("__zhidian.runtime.hardware.recommended='qwen3.5-0.8b'; true");
-  await check('saved4B overrides automatic0.8 and resolves the actual existing directory',async()=>{
+  await evaluate("__zhidian.runtime.hardware.recommended='qwen2.5-vl-3b'; true");
+  await check('saved4B overrides automatic3B and resolves the actual existing directory',async()=>{
     const status=await evaluate('__zhidian.runtime.status()');
     assert.equal(status.activeModel,'qwen3.5-4b');assert.equal(status.selectionMode,'manual');
     assert.equal(status.modelPath,expectedFile);
@@ -127,7 +127,7 @@ try {
   await check('selecting automatic and then4B through the actual UI changes policy',async()=>{
     await renderer("document.getElementById('modelchoice').value='';document.getElementById('modelchoice').dispatchEvent(new Event('change',{bubbles:true}));true",true);
     await waitFor(()=>evaluate("__zhidian.settings.load().local.modelId === ''"),'automatic');
-    assert.equal(await evaluate('__zhidian.runtime.activeModel().id'),'qwen3.5-0.8b');
+    assert.equal(await evaluate('__zhidian.runtime.activeModel().id'),'qwen2.5-vl-3b');
     await renderer("document.getElementById('modelchoice').value='qwen3.5-4b';document.getElementById('modelchoice').dispatchEvent(new Event('change',{bubbles:true}));true",true);
     await waitFor(()=>evaluate("__zhidian.settings.load().local.modelId === 'qwen3.5-4b'"),'manual');
     assert.equal(await evaluate('__zhidian.runtime.activeModel().id'),'qwen3.5-4b');

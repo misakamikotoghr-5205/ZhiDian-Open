@@ -1,0 +1,30 @@
+{
+  "id": "qwen3.5-9b-pruned",
+  "tier": "advanced",
+  "baseModel": "Qwen/Qwen3.5-9B",
+  "originalParams": 9409813744,
+  "prunedParams": 7584372912,
+  "reductionPct": 19.4,
+  "originalLayers": 32,
+  "keptLayers": 28,
+  "prunedLayerIndices": [
+    12,
+    13,
+    14,
+    15
+  ],
+  "originalVocab": 248320,
+  "prunedVocab": 131072,
+  "tokenizerCheckTokens": 13,
+  "quant": "Q4_K_M",
+  "modelFile": "Qwen3.5-9B-ZhiDian-Pruned-Q4_K_M.gguf",
+  "size": 4423855872,
+  "sha256": "27d50ff2c6d5bb5c8290e59272daccdbe5ec19d2ef77da3595f3035bf414e426",
+  "smokeTest": {
+    "ran": true,
+    "ok": true,
+    "returncode": 0,
+    "sampleOutput": "<think>\n\n</think>\n\n```json\n{\n  \"category\": \"合同协议\",\n  \"subcategory\": \"财务表格\",\n  \"document_type\": \"文档资料\"\n}\n```\n\n> EOF by user"
+  },
+  "seconds": 458.1
+}

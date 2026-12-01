@@ -1,0 +1,18 @@
+{
+  "id": "process-interact",
+  "name": "图层进程识别 & Computer Use",
+  "name_en": "Window Layer Identification & Computer Use",
+  "description": "后台全屏比对定位截图所属窗口图层与进程，通过 UIA/COM + SendInput 混合引擎进行可视化安全交互。",
+  "description_en": "Identifies owning OS window layers and processes via Z-order matching and executes previewed UIA/COM + SendInput computer-use workflows with Esc/mouse kill-switches.",
+  "category": "computer-use",
+  "version": "1.0.0",
+  "models": ["qwen3.5-9b-fused", "qwen3.5-9b-pruned", "qwen3.5-9b", "qwen3.5-4b-fused", "qwen3.5-4b", "ui-tars-1.5-7b", "qwen2.5-vl-3b"],
+  "triggers": ["识别进程", "识别图层", "点击", "操控", "输入", "滚动", "computer use", "操作窗口", "window layer", "identify process", "automate ui"],
+  "actions": [
+    { "id": "layer.identify", "label": "识别当前截图所属进程与图层", "risk": "read" },
+    { "id": "layer.matchClipboard", "label": "比对剪贴板小图并识别进程", "risk": "read" },
+    { "id": "cu.plan", "label": "规划 Computer Use 进程交互步骤", "risk": "confirm" },
+    { "id": "cu.execute", "label": "执行单步可视化预览交互", "risk": "confirm" },
+    { "id": "cu.autonomous", "label": "启动连续自主操控（Esc/移鼠急停）", "risk": "confirm" }
+  ]
+}

@@ -1,14 +1,19 @@
 node_modules/
 dist/
+.agents/
 *.log
 .DS_Store
 test/e2e/out/
 train/data/
 train/out/
+train/v06-colab/artifacts_out/
 __pycache__/
 *.pyc
 promo/frames/
 promo/deck/out-slides/
+promo/deck/public/v1-live/
+promo/deck/public/v1-live-en/
+promo/deck/public/v1-live-zh/
 hackathon/.staged-modelscope/
 
 # Build-time downloads and local training environments

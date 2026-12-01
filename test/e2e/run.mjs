@@ -306,7 +306,16 @@ try {
   const client = new Client({ name: 'claude-code', version: 'e2e' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), { requestInit: { headers: { Authorization: 'Bearer e2e-token' } } }));
   const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(tools, ['get_app_context', 'get_referent', 'list_referents', 'point_at', 'propose_app_actions']);
+  assert.deepEqual(tools, [
+    'get_app_context',
+    'get_referent',
+    'identify_screen_layer',
+    'list_active_files',
+    'list_referents',
+    'list_skills',
+    'point_at',
+    'propose_app_actions',
+  ]);
   const listed = JSON.parse((await client.callTool({ name: 'list_referents', arguments: {} })).content[0].text);
   assert.deepEqual(listed.referents.map((r) => r.handle), ['@1', secondHandle]);
   const got = await client.callTool({ name: 'get_referent', arguments: { handle: 'ptr1' } });
@@ -460,7 +469,7 @@ try {
   await overlay.waitForFunction(() => window.__overlay.S.act?.state === 'offer', null, { timeout: 6000 });
   const fo = await ui(() => ({ what: document.getElementById('actwhat').textContent, buttons: [...document.querySelectorAll('#actbtns button')].map((b) => b.textContent) }));
   assert.match(fo.what, /3 个文件/);
-  assert.deepEqual(fo.buttons.slice(0, 2), ['合并成 PDF', '做成 PPT']);
+  assert.deepEqual(fo.buttons.slice(0, 3), ['合并成 PDF', '智能整理这 3 个文件', '做成 PPT']);
   shot('12-files-offer');
   const mergeAt = await ui(() => { const r = document.querySelector('#actbtns button').getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; });
   x('mousemove', ...mergeAt.map(String));

@@ -255,7 +255,18 @@ export async function runSelftest(ctx) {
 
   stage.destroy();
   const failed = results.filter((r) => !r.ok && r.required !== false);
-  const summary = { platform: process.platform, arch: process.arch, electron: process.versions.electron, real: REAL, passed: results.filter((r) => r.ok).length, failed: failed.length, results };
+  const optionalFailed = results.filter((r) => !r.ok && r.required === false);
+  const summary = {
+    platform: process.platform,
+    arch: process.arch,
+    electron: process.versions.electron,
+    real: REAL,
+    total: results.length,
+    passed: results.filter((r) => r.ok).length,
+    failed: failed.length,
+    optionalFailed: optionalFailed.length,
+    results,
+  };
   console.log('SELFTEST ' + JSON.stringify(summary, null, 1));
   if (process.env.ZHIDIAN_SELFTEST_OUT) fs.writeFileSync(process.env.ZHIDIAN_SELFTEST_OUT, JSON.stringify(summary, null, 1));
   return failed.length ? 1 : 0;

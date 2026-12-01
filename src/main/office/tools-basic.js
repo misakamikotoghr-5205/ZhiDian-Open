@@ -75,17 +75,34 @@ export const actions = [
   {
     id: 'files.pptx',
     label: '做成 PPT',
-    hint: '读取 PDF、Word 和文本，按标题填入可编辑模板；长表格自动分页',
+    hint: '读取 PDF、Word、Markdown、文本和图片，套用 8 套精美多布局可编辑模板生成 PPTX',
     rank: 20,
+    param: {
+      kind: 'select',
+      label: 'PPT 模板',
+      defaultValue: 'business',
+      submitLabel: '立即生成 PPT',
+      options: [
+        { value: 'business', label: '商务深蓝（正式汇报）' },
+        { value: 'tech-dark', label: '暗黑科技（发布路演）' },
+        { value: 'editorial', label: '极简杂志（品牌提案）' },
+        { value: 'morandi', label: '莫兰迪雅灰（咨询美学）' },
+        { value: 'aurora', label: '极光紫蓝（AI 创新）' },
+        { value: 'executive-red', label: '典雅政务红（年度总结）' },
+        { value: 'clean', label: '极简灰（技术规格）' },
+        { value: 'warm', label: '暖调纸（深度阅读）' },
+      ],
+    },
     applies: (ctx) => ctx.kind === 'files' && ctx.files.some((f) => SLIDE_KINDS.has(f.kind)),
     async run(ctx, env) {
       const usable = ctx.files.filter((f) => SLIDE_KINDS.has(f.kind));
+      const chosenTemplate = typeof env.param === 'string' && env.param.trim() ? env.param.trim() : env.template;
       // Several files: the deck is named after the folder they are in.
-      const r = await filesToPptx(usable, { outlineOf, openPdf: env.tools.openPdf, decodeImage: env.tools.decodeImage }, { title: usable.length > 1 ? path.basename(path.dirname(usable[0].path)) : '', signal: env.signal, template: env.template }, env.step);
+      const r = await filesToPptx(usable, { outlineOf, openPdf: env.tools.openPdf, decodeImage: env.tools.decodeImage }, { title: usable.length > 1 ? path.basename(path.dirname(usable[0].path)) : '', signal: env.signal, template: chosenTemplate }, env.step);
       const out = env.save(resultName(usable, usable.length > 1 ? ' 演示' : '', 'pptx'), r.buffer);
       const pdfNote = r.pdfTextPages ? `${r.pdfTextPages} 页 PDF 文字已填入可编辑模板，未保留原版式和图片。` : '';
       const warningNote = r.warnings.length ? `注意：${r.warnings.slice(0, 3).map((w) => `${w.name} 第 ${w.page} 页：${w.why}`).join('；')}。${r.warnings.length > 3 ? `另有 ${r.warnings.length - 3} 页同类提示，详见对应幻灯片及备注。` : ''}` : '';
-      return { kind: 'file', path: out, message: `做成了 ${r.slides} 张幻灯片。${pdfNote}${r.paginatedTables ? `${r.paginatedTables} 个长表格已分页，表头重复显示。` : ''}${r.shortened ? `有 ${r.shortened} 处内容在幻灯片上做了节选，完整内容在该页的备注里。` : ''}${warningNote}${skippedNote(r.skipped)}` };
+      return { kind: 'file', path: out, message: `已按「${r.templateLabel}」模板做成 ${r.slides} 张幻灯片。${pdfNote}${r.paginatedTables ? `${r.paginatedTables} 个长表格已分页，表头重复显示。` : ''}${r.shortened ? `有 ${r.shortened} 处内容在幻灯片上做了节选，完整内容在该页的备注里。` : ''}${warningNote}${skippedNote(r.skipped)}` };
     },
   },
   {

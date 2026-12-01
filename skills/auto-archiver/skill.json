@@ -1,0 +1,16 @@
+{
+  "id": "auto-archiver",
+  "name": "运行文件识别与自动归档",
+  "name_en": "Active File Classifier & Auto-Archiver",
+  "description": "实时读取正在打开的文档所属分类，关闭且释放锁后倒计时 8 秒自动归档至 <归档目录>/<分类>/<YYYY-MM>/ 并可撤回。",
+  "description_en": "Monitors actively opened user documents, predicts their category in real time, and auto-archives them with an 8-second countdown and 1-click undo once closed.",
+  "category": "archive",
+  "version": "1.0.0",
+  "models": ["qwen3.5-9b-fused", "qwen3.5-9b-pruned", "qwen3.5-9b", "qwen3.5-4b-fused", "qwen3.5-4b", "qwen3.5-4b-pruned"],
+  "triggers": ["归档", "自动归档", "运行文件", "当前打开的文件", "archive", "auto-archive", "active files", "archive memory"],
+  "actions": [
+    { "id": "archive.listActive", "label": "查看正在运行的文件分类", "risk": "read" },
+    { "id": "archive.now", "label": "立即归档待处理文档", "risk": "safe" },
+    { "id": "archive.undo", "label": "撤回最近一次归档", "risk": "safe" }
+  ]
+}

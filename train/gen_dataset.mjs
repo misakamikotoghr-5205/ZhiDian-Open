@@ -206,7 +206,7 @@ T.code = (zh) => {
 
 T.form = (zh) => {
   const t = theme();
-  const fields = zh ? [['用户名', 'hengrui'], ['邮箱', 'name@example.com'], ['手机号', '138 0000 0000'], ['城市', '杭州'], ['公司', '晴空科技'], ['邮编', '310000'], ['昵称', '小北']] : [['Username', 'hengrui'], ['Email', 'name@example.com'], ['Phone', '555 0100'], ['City', 'Portland'], ['Company', 'Clearsky Labs'], ['Postcode', '97201'], ['Nickname', 'North']];
+  const fields = zh ? [['用户名', 'alex_demo'], ['邮箱', 'name@example.com'], ['手机号', '138 0000 0000'], ['城市', '杭州'], ['公司', '晴空科技'], ['邮编', '310000'], ['昵称', '小北']] : [['Username', 'alex_demo'], ['Email', 'name@example.com'], ['Phone', '555 0100'], ['City', 'Portland'], ['Company', 'Clearsky Labs'], ['Postcode', '97201'], ['Nickname', 'North']];
   const use = shuffle(fields).slice(0, int(3, 5));
   const empty = int(0, use.length - 1);
   const [cancel, submit] = zh ? pick([['取消', '提交'], ['重置', '保存'], ['返回', '注册']]) : pick([['Cancel', 'Submit'], ['Reset', 'Save'], ['Back', 'Sign Up']]);

@@ -10,7 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WINDOWS_HELPER, POWERSHELL_ARGS, powershellPath } from './watch.js';
 import { WINDOWS_FILE_SURFACE_HELPER } from './windows-file-surface.js';
+import { WINDOWS_LAYERS_AND_CU_HELPER } from './windows-layers.js';
 import { candidatesForItem, filesInRegion, validRect } from './file-regions.js';
+import { winIdOf } from './cu-runtime.js';
 
 const MAX_AGE = 10 * 60_000;
 const MAX_CONTROLS = 120;
@@ -125,6 +127,7 @@ function Office-Document($appName, $hwnd) {
 }
 
 ${WINDOWS_FILE_SURFACE_HELPER}
+${WINDOWS_LAYERS_AND_CU_HELPER}
 
 function Capture-Desktop($request) {
   # UI Automation reports physical pixels. Use that same coordinate space for native bounds.
@@ -139,6 +142,8 @@ function Capture-Desktop($request) {
   $rect = New-Object Zhidian.ContextNative+Rect
   [void][Zhidian.ContextNative]::GetWindowRect($hwnd, [ref]$rect)
   $warnings = @()
+  $layers = @()
+  try { $layers = @(Capture-WindowLayers ([int]$request.excludePid)) } catch {}
   $fileSurface = @{ kind = 'none'; rows = @(); entries = @() }
   try { $fileSurface = Capture-FileSurface $hwnd } catch { $warnings += '文件图标的真实路径暂时不可读取，请重新打开文件夹后按 F8' }
   if ($fileSurface.truncated) { $warnings += '文件夹内容较多，图标读取已达到上限；请缩小文件夹范围后重试' }
@@ -156,13 +161,16 @@ function Capture-Desktop($request) {
   try {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
     $rootKey = Runtime-Key $root
-    # v0.5 uses file actions. Avoid walking unrelated application controls on every F8.
+    if ($request.includeControls) {
+      $walked = Walk-Controls $root
+      $controls = @($walked.controls)
+    }
     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
     if ($focused -and $focused.Current.ProcessId -eq $ownerPid) { $selected = Get-SelectedText }
   } catch { $warnings += '无法读取此窗口的辅助功能内容；可能需要权限或应用不支持 UI Automation' }
   if ($stamp -eq '') { $warnings += '无法确认应用进程身份，此快照仅供阅读'; foreach ($control in $controls) { $control.actions = @() } }
   if ((-not $request.windowId -and [Zhidian.Native]::GetForegroundWindow() -ne $hwnd) -or (Window-Owner $hwnd) -ne $ownerPid -or (Window-Title $hwnd) -cne $title) { throw '读取期间前台窗口发生变化，请重新按 F8' }
-  @{ app = $appName; title = $title; windowId = $hwnd.ToInt64().ToString(); pid = $ownerPid; bounds = @{ x = $rect.Left; y = $rect.Top; w = $rect.Right - $rect.Left; h = $rect.Bottom - $rect.Top }; files = @($files | Select-Object -First 200); selectedText = $selected; controls = $controls; warnings = $warnings; fileSurface = $fileSurface; _processStamp = $stamp; _rootRuntimeId = $rootKey }
+  @{ app = $appName; title = $title; windowId = $hwnd.ToInt64().ToString(); pid = $ownerPid; bounds = @{ x = $rect.Left; y = $rect.Top; w = $rect.Right - $rect.Left; h = $rect.Bottom - $rect.Top }; files = @($files | Select-Object -First 200); selectedText = $selected; controls = $controls; layers = $layers; warnings = $warnings; fileSurface = $fileSurface; _processStamp = $stamp; _rootRuntimeId = $rootKey }
 }
 
 function Execute-Desktop($request) {
@@ -213,7 +221,9 @@ try {
   $inputText = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))
   $request = $inputText | ConvertFrom-Json
   if ($request.mode -ceq 'capture') { $result = Capture-Desktop $request }
+  elseif ($request.mode -ceq 'layers') { $result = @{ layers = @(Capture-WindowLayers ([int]$request.excludePid)) } }
   elseif ($request.mode -ceq 'execute') { $result = Execute-Desktop $request }
+  elseif ($request.mode -ceq 'computer-use') { $result = Execute-ComputerUse $request }
   else { throw '不支持的请求' }
   Say ($result | ConvertTo-Json -Depth 12 -Compress)
 } catch { Say (@{ ok = $false; error = [string]$_.Exception.Message } | ConvertTo-Json -Compress) }
@@ -253,30 +263,52 @@ const ascii = JSON.stringify(result).replace(/[\u0080-\uffff]/g, c => '\\u' + ('
 $.NSFileHandle.fileHandleWithStandardOutput.writeData($(ascii + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
 `;
 
-function scriptRequest(command, args, script, request, timeoutMs, extension) {
+function scriptRequest(command, args, script, request, timeoutMs, extension, signal = null) {
+  if (signal?.aborted) {
+    const err = new Error('用户已紧急中止交互');
+    err.aborted = true;
+    return Promise.reject(err);
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhidian-context-'));
   const file = path.join(dir, `helper.${extension}`);
   fs.writeFileSync(file, (extension === 'ps1' ? '\uFEFF' : '') + script, { encoding: 'utf8', mode: 0o600 });
   return new Promise((resolve, reject) => {
     let stdout = '', stderr = '', settled = false;
     const child = spawn(command, [...args, file], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const cleanupDir = () => {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+    };
+    const onAbort = () => {
+      try { child.kill(); } catch {}
+      const err = new Error('用户已紧急中止交互');
+      err.aborted = true;
+      finish(err);
+    };
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener?.('abort', onAbort);
       if (error) reject(error); else resolve(value);
     };
-    const timer = setTimeout(() => { child.kill(); finish(new Error('读取或操作窗口超时，请重新按 F8 后重试')); }, timeoutMs);
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener?.('abort', onAbort, { once: true });
+    }
+    const timer = setTimeout(() => { try { child.kill(); } catch {} finish(new Error('读取或操作窗口超时，请重新按 F8 后重试')); }, timeoutMs);
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (data) => {
       stdout += data;
-      if (stdout.length > 4_000_000) { child.kill(); finish(new Error('窗口辅助功能返回的内容过多')); }
+      if (stdout.length > 4_000_000) { try { child.kill(); } catch {} finish(new Error('窗口辅助功能返回的内容过多')); }
     });
     child.stderr.on('data', (data) => { stderr = (stderr + data).slice(-1000); });
-    child.once('error', finish);
+    child.once('error', (err) => { cleanupDir(); finish(err); });
     child.once('close', (code) => {
-      fs.rmSync(dir, { recursive: true, force: true });
+      cleanupDir();
       if (settled) return;
       try {
         const line = stdout.trim().split(/\r?\n/).reverse().find((s) => s.startsWith('{'));
@@ -309,10 +341,10 @@ async function linuxContext(timeoutMs) {
   return { app, title: xText(details, '_NET_WM_NAME') || xText(details, 'WM_NAME'), windowId, pid: processId, files: [], selectedText: '', controls: [], warnings: ['Linux 当前仅提供 X11 前台窗口信息，文件请通过选择文件添加，暂不提供窗口控件操作'] };
 }
 
-async function nativeRequest(platform, request, timeoutMs) {
-  if (platform === 'win32') return scriptRequest(powershellPath(), POWERSHELL_ARGS, WINDOWS_DESKTOP_HELPER, request, timeoutMs, 'ps1');
+async function nativeRequest(platform, request, timeoutMs, signal = null) {
+  if (platform === 'win32') return scriptRequest(powershellPath(), POWERSHELL_ARGS, WINDOWS_DESKTOP_HELPER, request, timeoutMs, 'ps1', signal);
   if (request.mode !== 'capture') throw new Error('当前系统暂不支持窗口控件操作');
-  if (platform === 'darwin') return scriptRequest('/usr/bin/osascript', ['-l', 'JavaScript'], MAC_DESKTOP_HELPER, request, timeoutMs, 'js');
+  if (platform === 'darwin') return scriptRequest('/usr/bin/osascript', ['-l', 'JavaScript'], MAC_DESKTOP_HELPER, request, timeoutMs, 'js', signal);
   if (platform === 'linux') return linuxContext(timeoutMs);
   throw new Error('当前系统暂不支持前台窗口上下文');
 }
@@ -339,19 +371,78 @@ function fileStamp(file) {
   catch { return null; }
 }
 
-/** Factory for native-adapter tests; app code normally uses the two exports below. */
+function normalizeLayers(rawLayers) {
+  if (!Array.isArray(rawLayers)) return [];
+  const out = [];
+  for (const row of rawLayers.slice(0, 120)) {
+    const b = boundsOf(row?.bounds);
+    if (!b || b.w < 16 || b.h < 16) continue;
+    const resolvedHwnd = winIdOf({ windowId: row?.hwnd, hwnd: row?.windowId });
+    const resolvedWinId = winIdOf(row);
+    out.push({
+      hwnd: clip(resolvedHwnd, 120),
+      windowId: clip(resolvedWinId, 120),
+      pid: Number.isSafeInteger(row.pid) && row.pid > 0 ? row.pid : 0,
+      app: clip(row.app, 200),
+      title: clip(row.title, 2000),
+      exePath: clip(row.exePath, 1000),
+      className: clip(row.className, 200),
+      visible: row.visible !== false,
+      minimized: Boolean(row.minimized),
+      cloaked: Boolean(row.cloaked),
+      bounds: b,
+    });
+  }
+  return out;
+}
+
+/** Factory for native-adapter tests; app code normally uses the exports below. */
 export function createDesktopBridge({ platform = process.platform, request = nativeRequest, now = Date.now, isFile = (p) => fs.statSync(p).isFile() } = {}) {
   const known = new WeakMap();
+  const latestByWindow = new Map(); // `${windowId}:${pid}` -> captured record (server-side UIA descriptors + processStamp)
+  const layerStamps = new Map(); // `${windowId}:${pid}` -> { processStamp, capturedAt }
+  const rememberBounded = (map, key, value, cap = 40) => {
+    if (map.has(key)) map.delete(key);
+    else if (map.size >= cap) {
+      const oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }
+    map.set(key, value);
+  };
+  const recordLayerStamps = (rawLayers) => {
+    if (!Array.isArray(rawLayers)) return;
+    const ts = now();
+    for (const row of rawLayers.slice(0, 120)) {
+      const wid = winIdOf(row);
+      const pid = Number.isSafeInteger(row?.pid) && row.pid > 0 ? row.pid : 0;
+      const stamp = typeof row?._processStamp === 'string' && /^\d+$/.test(row._processStamp) ? row._processStamp : '';
+      if (wid && pid > 0 && stamp) {
+        rememberBounded(layerStamps, `${wid}:${pid}`, { processStamp: stamp, capturedAt: ts }, 120);
+      }
+    }
+  };
   return {
-    async captureContext({ timeoutMs = 8000, windowId } = {}) {
+    async captureContext({ timeoutMs = 8000, windowId, excludePid = process.pid, includeControls = false } = {}) {
       let raw;
-      try { raw = await request(platform, { mode: 'capture', ...(typeof windowId === 'string' && /^\d+$/.test(windowId) ? { windowId } : {}) }, Math.max(1000, Math.min(15000, timeoutMs))); }
-      catch (error) { raw = { warnings: [clip(String(error?.message || error), 400)] }; }
+      try {
+        raw = await request(
+          platform,
+          {
+            mode: 'capture',
+            ...(typeof windowId === 'string' && /^\d+$/.test(windowId) ? { windowId } : {}),
+            ...(excludePid ? { excludePid } : {}),
+            ...(includeControls ? { includeControls: true } : {}),
+          },
+          Math.max(1000, Math.min(15000, timeoutMs)),
+        );
+      } catch (error) { raw = { warnings: [clip(String(error?.message || error), 400)] }; }
+      recordLayerStamps(raw.layers);
       const snapshot = {
         id: crypto.randomUUID(), capturedAt: now(), platform,
         app: clip(raw.app, 200), title: clip(raw.title, 2000), windowId: clip(raw.windowId, 200),
         pid: Number.isSafeInteger(raw.pid) && raw.pid > 0 ? raw.pid : 0,
         bounds: boundsOf(raw.bounds), files: [], selectedText: clip(raw.selectedText, 20000), controls: [], visibleFiles: [],
+        layers: normalizeLayers(raw.layers),
         fileSurface: { kind: 'none', folder: '', coordinateSpace: 'screen-physical', truncated: false, itemCount: 0 },
         warnings: (Array.isArray(raw.warnings) ? raw.warnings : []).slice(0, 10).map((w) => clip(w, 400)).filter(Boolean),
       };
@@ -383,8 +474,31 @@ export function createDesktopBridge({ platform = process.platform, request = nat
         snapshot.controls.push({ id, name, role, actions, bounds: boundsOf(row.bounds) });
         descriptors.set(id, { runtimeId, automationId: clip(row._automationId, 1000), name, role, actions: [...actions] });
       }
-      known.set(snapshot, { capturedAt: snapshot.capturedAt, visibleFiles: structuredClone(snapshot.visibleFiles), fileSurface: { ...snapshot.fileSurface }, fileStamps: new Map(snapshot.visibleFiles.filter(item => item.path).map(item => [item.path, fileStamp(item.path)])), expected: { windowId: snapshot.windowId, pid: snapshot.pid, title: snapshot.title, processStamp: raw._processStamp, rootRuntimeId: raw._rootRuntimeId }, descriptors });
+      const record = { capturedAt: snapshot.capturedAt, visibleFiles: structuredClone(snapshot.visibleFiles), fileSurface: { ...snapshot.fileSurface }, fileStamps: new Map(snapshot.visibleFiles.filter(item => item.path).map(item => [item.path, fileStamp(item.path)])), expected: { windowId: snapshot.windowId, pid: snapshot.pid, title: snapshot.title, processStamp: raw._processStamp, rootRuntimeId: raw._rootRuntimeId }, descriptors };
+      known.set(snapshot, record);
+      if (snapshot.windowId && snapshot.pid > 0) {
+        rememberBounded(latestByWindow, `${snapshot.windowId}:${snapshot.pid}`, record, 20);
+      }
       return snapshot;
+    },
+    async captureLayers({ excludePid = process.pid, timeoutMs = 5000 } = {}) {
+      try {
+        if (platform === 'win32') {
+          const raw = await request(platform, { mode: 'layers', excludePid }, Math.max(1000, Math.min(12000, timeoutMs)));
+          recordLayerStamps(raw?.layers);
+          return normalizeLayers(raw?.layers);
+        }
+        const ctx = await this.captureContext({ timeoutMs, excludePid });
+        if (ctx.bounds && ctx.pid) {
+          return [{
+            hwnd: ctx.windowId, windowId: ctx.windowId, pid: ctx.pid, app: ctx.app, title: ctx.title,
+            exePath: '', className: '', visible: true, minimized: false, cloaked: false, bounds: ctx.bounds,
+          }];
+        }
+        return [];
+      } catch {
+        return [];
+      }
     },
     resolveSnapshotFiles(snapshot, region) {
       const captured = snapshot && known.get(snapshot);
@@ -410,10 +524,70 @@ export function createDesktopBridge({ platform = process.platform, request = nat
         return { ok: result.ok === true, message: clip(result.message, 400) || (result.ok ? '已执行窗口控件操作' : '窗口操作未完成') };
       } catch (error) { return { ok: false, message: clip(String(error?.message || error), 400) }; }
     },
+    async executeComputerUse(target, command, { timeoutMs = 8000, snapshot = null, signal = null } = {}) {
+      if (signal?.aborted) return { ok: false, aborted: true, message: '用户已紧急中止交互' };
+      const winId = winIdOf(target);
+      if (!target || !winId || !target.pid) return { ok: false, message: '缺少目标进程窗口身份信息' };
+      if (!command || typeof command.kind !== 'string') return { ok: false, message: '缺少 Computer Use 动作指令' };
+      if (platform !== 'win32') return { ok: false, message: '当前系统暂不支持原生进程 Computer Use 操控（Windows 完整支持）' };
+      const pid = Number(target.pid);
+      const winKey = `${winId}:${pid}`;
+      const directCaptured = snapshot && known.get(snapshot);
+      const captured = (directCaptured && directCaptured.expected.windowId === winId && directCaptured.expected.pid === pid && now() - directCaptured.capturedAt <= MAX_AGE)
+        ? directCaptured
+        : (() => {
+            const cached = latestByWindow.get(winKey);
+            return cached && now() - cached.capturedAt <= MAX_AGE ? cached : null;
+          })();
+      const layerStampEntry = layerStamps.get(winKey);
+      const processStamp = (typeof captured?.expected?.processStamp === 'string' && /^\d+$/.test(captured.expected.processStamp))
+        ? captured.expected.processStamp
+        : (layerStampEntry && now() - layerStampEntry.capturedAt <= MAX_AGE)
+          ? layerStampEntry.processStamp
+          : (typeof target.processStamp === 'string' && /^\d+$/.test(target.processStamp) ? target.processStamp : '');
+      const resolvedCommand = { ...command };
+      if (['uia_invoke', 'uia_focus', 'uia_setvalue', 'uia_scroll'].includes(command.kind)) {
+        const uiaAction = command.kind.slice(4);
+        const ctrlId = typeof command.controlId === 'string' ? command.controlId.trim() : '';
+        const desc = captured && ctrlId ? captured.descriptors.get(ctrlId) : null;
+        if (desc) {
+          if (!desc.runtimeId || !desc.actions.includes(uiaAction)) {
+            return { ok: false, message: '目标 UIA 控件不支持该操作或进程身份不可验证，请重新按 F8' };
+          }
+          resolvedCommand.runtimeId = desc.runtimeId;
+        } else {
+          // Server-side descriptor required whenever a snapshot exists for this window; never send empty runtimeId.
+          if (captured || typeof resolvedCommand.runtimeId !== 'string' || !/^-?\d+(,-?\d+)*$/.test(resolvedCommand.runtimeId.trim())) {
+            return { ok: false, message: '缺少可验证的目标 UIA 控件标识（runtimeId），请重新按 F8 刷新控件快照' };
+          }
+          resolvedCommand.runtimeId = resolvedCommand.runtimeId.trim();
+        }
+      }
+      try {
+        const result = await request(platform, {
+          mode: 'computer-use',
+          target: {
+            windowId: winId,
+            pid,
+            title: String(target.title || ''),
+            ...(processStamp ? { processStamp } : {}),
+          },
+          command: resolvedCommand,
+        }, timeoutMs, signal);
+        return { ok: result?.ok === true, engine: result?.engine || 'sendinput', message: clip(result?.message, 400) || (result?.ok ? '已执行进程交互' : '进程交互未完成') };
+      } catch (error) {
+        if (signal?.aborted || error?.aborted) {
+          return { ok: false, aborted: true, message: '用户已紧急中止交互' };
+        }
+        return { ok: false, message: clip(String(error?.message || error), 400) };
+      }
+    },
   };
 }
 
 const desktop = createDesktopBridge();
 export const captureContext = (options) => desktop.captureContext(options);
+export const captureLayers = (options) => desktop.captureLayers(options);
 export const executeContextAction = (snapshot, action) => desktop.executeContextAction(snapshot, action);
+export const executeComputerUse = (target, command, options) => desktop.executeComputerUse(target, command, options);
 export const resolveSnapshotFiles = (snapshot, region) => desktop.resolveSnapshotFiles(snapshot, region);

@@ -1,11 +1,12 @@
 // Settings live in one JSON file under the app's userData directory.
-import electron from 'electron';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { migrateLegacyProfiles } from './cloud/profiles.js';
-import { VOICE_DEFAULTS } from './voice/config.js';
+
+const electron = process.versions.electron ? createRequire(import.meta.url)('electron') : null;
 
 const userDataDir = () =>
   typeof electron === 'object' && electron?.app
@@ -13,6 +14,7 @@ const userDataDir = () =>
     : process.env.ZHIDIAN_USER_DATA || path.join(os.tmpdir(), 'zhidian-userdata');
 
 const DEFAULTS = {
+  uiLanguage: 'zh-CN', // 'zh-CN' | 'en' (strictly defaults to 'zh-CN' for full backward compatibility)
   hotkeys: { point: 'Alt+`', pointAlt: 'F8' },
   pointBack: true,
   wiggle: false,
@@ -25,15 +27,11 @@ const DEFAULTS = {
     modelId: '', // empty: automatic resource-based choice; a supported id is an explicit override
     source: 'huggingface',
     variant: 'auto', // 'auto' | 'vulkan'
-    adapter: 'auto', // 'auto': use the pointer adapter when present; 'off': never
-    // Without the adapter, where the answer is has to be asked separately. 'precise' sends an
-    // enlarged copy of the screenshot on its own: slower (about 9 to 25 s on a 4-core CPU) but
-    // it is the only way the stock model points usefully (3 to 4 of 8 on the test page).
-    // 'fast' asks as a follow-up in the same conversation: 2 to 4 s, but it missed 8 of 8.
+    adapter: 'auto', // 'auto': mount v0.6 LoRA adapters when present; 'off': never
     locate: 'precise',
-    groundPixels: 0, // size of that enlarged copy in pixels; 0: the model's own default
-    ghMirror: '', // optional URL prefix for the runtime download, for networks where github.com is slow
-    binaryPath: '', // optional: a llama-server the user installed themselves
+    groundPixels: 0,
+    ghMirror: '',
+    binaryPath: '',
     extraArgs: [],
     externalUrl: 'http://127.0.0.1:11434/v1',
     externalModel: '',
@@ -41,8 +39,33 @@ const DEFAULTS = {
     externalPreset: 'ollama',
     externalVision: 'auto',
   },
+  // Hybrid Computer Use & layer/process interaction settings (v0.6)
+  computerUse: {
+    mode: 'confirm', // 'confirm' (visual preview + step confirmation) | 'autonomous' (opt-in bounded loop)
+    maxSteps: 8,
+    mouseInterruptPx: 24,
+    preferUia: true,
+  },
+  // Running-file classification & close-triggered auto-archiving (v0.6+, explicit opt-in)
+  archive: {
+    enabled: false,
+    rootDir: '', // empty -> <Documents>/ZhiDian-Archive
+    countdownSec: 8,
+    pollMs: 3500,
+    ignoredApps: '',
+    ignoredPaths: [],
+  },
+  // Local ONNX image processing models (`rmbg-1.4`, `realesrgan-x4`, `lama-inpaint`)
+  imageModels: {
+    enabled: true,
+    source: 'huggingface',
+  },
+  // Modular Skills registry toggles
+  skills: {
+    disabled: [],
+  },
   // Office actions: when files or text are selected in another application, offer what can be
-  // done with them (merge to PDF, make slides, tidy the text ...) in a small panel by the cursor.
+  // done with them (organize, merge to PDF, make slides, AI image studio, tidy text ...)
   actions: {
     ambient: true,
     compact: true, // show a tiny non-intrusive pill first; hover or click expands the full panel
@@ -53,23 +76,22 @@ const DEFAULTS = {
   // Optional: a model service on the network, for what the local model answers badly. Off by
   // default; with it off the app contacts no model service at all.
   cloud: {
-    enabled: false, // the master switch
-    byDefault: false, // true: every question goes there; false: only when asked to ("联网重答")
-    provider: 'anthropic', // 'anthropic' | 'openai' (any service speaking that chat format)
+    enabled: false,
+    byDefault: false,
+    provider: 'anthropic',
     presetId: 'anthropic',
     vision: 'auto',
-    model: '', // empty: the provider's default
-    baseUrl: '', // empty: the provider's own address; required for 'openai'
-    effort: 'low', // how hard the model thinks before answering: 'low' | 'medium' | 'high'
-    webSearch: false, // Claude only: let the model search the web while answering
-    key: '', // the API key, encrypted (see cloud/secrets.js); never sent to a window
-    keyHost: '', // the host that key was typed in for; it is not sent anywhere else
-    keyHint: '', // its last four characters, for the settings window
+    model: '',
+    baseUrl: '',
+    effort: 'low',
+    webSearch: false,
+    key: '',
+    keyHost: '',
+    keyHint: '',
   },
   apiProfiles: [],
   activeApiProfile: '',
   apiProfilesMigrated: false,
-  voice: { ...VOICE_DEFAULTS },
   mcp: { enabled: true, port: 47600, token: '' },
   seenIntro: false,
 };
@@ -84,7 +106,7 @@ export function resetForTest() {
 function merge(base, over) {
   const out = { ...base };
   for (const [k, v] of Object.entries(over ?? {})) {
-    if (!(k in base)) continue; // drop unknown keys
+    if (!(k in base)) continue; // cleanly drops legacy keys such as removed `voice`
     out[k] = v && typeof v === 'object' && !Array.isArray(v) ? merge(base[k] ?? {}, v) : v;
   }
   return out;
@@ -104,8 +126,7 @@ export function load() {
   if (!cache.mcp.token) {
     cache.mcp.token = crypto.randomBytes(24).toString('hex');
     save();
-  }
-  else if (needsMigration) save();
+  } else if (needsMigration) save();
   return cache;
 }
 
@@ -146,8 +167,68 @@ export function defaultLocalDir() {
 }
 
 /** Discovery file for the stdio bridge (bin/zhidian-mcp.mjs). */
-export function writeDiscovery(port) {
-  const dir = path.join(os.homedir(), '.zhidian');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(path.join(dir, 'mcp.json'), JSON.stringify({ port, token: load().mcp.token, pid: process.pid }), { mode: 0o600 });
+export function writeDiscovery(port, { dir = path.join(os.homedir(), '.zhidian') } = {}) {
+  let dirSt = null;
+  try { dirSt = fs.lstatSync(dir); } catch (err) { if (err?.code !== 'ENOENT') throw err; }
+  if (dirSt) {
+    if (dirSt.isSymbolicLink() || !dirSt.isDirectory()) {
+      throw new Error('Refusing to write MCP discovery into symlink or non-directory');
+    }
+  } else {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const createdSt = fs.lstatSync(dir);
+    if (createdSt.isSymbolicLink() || !createdSt.isDirectory()) {
+      throw new Error('Refusing to write MCP discovery into symlink or non-directory');
+    }
+  }
+  const dest = path.join(dir, 'mcp.json');
+  try {
+    if (fs.lstatSync(dest).isSymbolicLink()) {
+      throw new Error('Refusing to overwrite symlinked MCP discovery file');
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+  }
+  const temporary = `${dest}.${crypto.randomUUID()}.tmp`;
+  let fd;
+  let created = false;
+  try {
+    fd = fs.openSync(temporary, 'wx', 0o600);
+    created = true;
+    fs.writeFileSync(fd, JSON.stringify({ port, token: load().mcp.token, pid: process.pid }));
+    fs.closeSync(fd);
+    fd = undefined;
+    try {
+      if (fs.lstatSync(dest).isSymbolicLink()) {
+        throw new Error('Refusing to overwrite symlinked MCP discovery file');
+      }
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err;
+    }
+    fs.renameSync(temporary, dest);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    if (created && fs.existsSync(temporary)) {
+      try { fs.unlinkSync(temporary); } catch {}
+    }
+  }
+}
+
+/** Remove discovery file on clean exit, only when it belongs to this process and is not a symlink. */
+export function removeDiscovery({ dir = path.join(os.homedir(), '.zhidian'), pid = process.pid } = {}) {
+  try {
+    const dirSt = fs.lstatSync(dir);
+    if (dirSt.isSymbolicLink() || !dirSt.isDirectory()) return false;
+    const dest = path.join(dir, 'mcp.json');
+    const st = fs.lstatSync(dest);
+    if (st.isSymbolicLink() || !st.isFile()) return false;
+    const data = JSON.parse(fs.readFileSync(dest, 'utf8'));
+    if (data && data.pid === pid) {
+      fs.unlinkSync(dest);
+      return true;
+    }
+  } catch {
+    // Missing or unreadable discovery file: nothing to remove.
+  }
+  return false;
 }
