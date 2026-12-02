@@ -129,8 +129,9 @@ jobs:
             tag="$GITHUB_REF_NAME"
           fi
           expected_tag="v$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
-          if [[ "$tag" != "$expected_tag" ]]; then
-            echo "::error::Target tag $tag does not match package.json version $expected_tag"
+          expected_short="${expected_tag%.0}"
+          if [[ "$tag" != "$expected_tag" && "$tag" != "$expected_short" ]]; then
+            echo "::error::Target tag $tag does not match package.json version $expected_tag (or $expected_short)"
             exit 1
           fi
           if ! gh release view "$tag" >/dev/null 2>&1; then

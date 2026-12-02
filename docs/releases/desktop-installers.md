@@ -1,13 +1,13 @@
 ## macOS/Linux Lite installers
 
-These packages contain **ZhiDian v1.0.0** without the large Qwen base-model or LoRA `.gguf` weights. Deterministic Office, PDF, Formula Sheet, PPT Blueprint, Redline Diff, and standalone MCP (`zhidian-mcp`) utilities work immediately without a model; local AI features require downloading verified Qwen3.5 weights and the `llama.cpp` (`b12110`) runtime via **Advanced Settings → Local Model → Download Model** (Hugging Face, `hf-mirror`, or ModelScope). The Windows full-offline release and LoRA release assets are unchanged.
+These packages contain **ZhiDian v1.2.0** without the large Qwen base-model or LoRA `.gguf` weights. Deterministic Office, PDF, Formula Sheet, PPT Blueprint, Redline Diff, and standalone MCP (`zhidian-mcp`) utilities work immediately without a model; local AI features require downloading verified Qwen3.5 weights and the `llama.cpp` (`b12110`) runtime via **Advanced Settings → Local Model → Download Model** (Hugging Face, `hf-mirror`, or ModelScope). The Windows full-offline release and LoRA release assets are unchanged.
 
 | Platform | Asset | Install |
 |---|---|---|
-| Apple Silicon macOS | `Zhidian-v1.0.0-macos-arm64-lite.dmg` | Open DMG and drag `Zhidian.app` to Applications |
-| Intel macOS | `Zhidian-v1.0.0-macos-x64-lite.dmg` | Open DMG and drag `Zhidian.app` to Applications |
-| Ubuntu/Debian x86-64 | `Zhidian-v1.0.0-linux-x64-lite.deb` | `sudo apt install ./Zhidian-v1.0.0-linux-x64-lite.deb` |
-| Ubuntu/Debian ARM64 | `Zhidian-v1.0.0-linux-arm64-lite.deb` | `sudo apt install ./Zhidian-v1.0.0-linux-arm64-lite.deb` |
+| Apple Silicon macOS | `Zhidian-v1.2.0-macos-arm64-lite.dmg` | Open DMG and drag `Zhidian.app` to Applications |
+| Intel macOS | `Zhidian-v1.2.0-macos-x64-lite.dmg` | Open DMG and drag `Zhidian.app` to Applications |
+| Ubuntu/Debian x86-64 | `Zhidian-v1.2.0-linux-x64-lite.deb` | `sudo apt install ./Zhidian-v1.2.0-linux-x64-lite.deb` |
+| Ubuntu/Debian ARM64 | `Zhidian-v1.2.0-linux-arm64-lite.deb` | `sudo apt install ./Zhidian-v1.2.0-linux-arm64-lite.deb` |
 
 macOS `.zip` files and Linux `.tar.gz` files are portable alternatives. Separate `SHA256SUMS-macos-*.txt` and `SHA256SUMS-linux-*.txt` files document the checksums, which are verified before upload.
 
