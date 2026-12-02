@@ -150,6 +150,21 @@ function hasCleanImperativeClause(s) {
   return false;
 }
 
+function matchDesktopActionPostGuards(
+  s,
+  { hasLayerTarget = false, hasFiles = false, allowWithActiveDoc = false, checkedOfficeAndProse = false } = {},
+) {
+  if (!hasLayerTarget) return false;
+  if (hasFiles && !allowWithActiveDoc) return false;
+  if (SCREEN_HANDLE_RE.test(s)) return false;
+  if (!checkedOfficeAndProse) {
+    if (CU_PROSE_REWRITE_GUARD_RE.test(s)) return false;
+    if (CU_OFFICE_CONVERSION_GUARD_RE.test(s)) return false;
+  }
+  if (hasFiles && CU_BARE_FILE_FORMAT_GUARD_RE.test(s)) return false;
+  return CU_DIRECT_ZH_RE.test(s) || CU_DIRECT_EN_RE.test(s);
+}
+
 /**
  * Detect whether a natural-language user prompt is an imperative UI action targeting an
  * already-identified desktop app window (e.g. "帮我回复：好的马上到", "点击保存按钮",
@@ -237,9 +252,9 @@ export function parseStudioIntent(text, files = [], opts = {}) {
   if (IMAGE_STUDIO_RE.test(s) || IMAGE_AI_RE.test(s) || IMAGE_EN_RE.test(s)) {
     return { studio: 'image', forceDirect };
   }
-  const textWithoutImageNames = s.replace(IMAGE_FILENAME_RE, ' ');
-  if (!NON_IMAGE_DOC_RE.test(textWithoutImageNames) && parseImageEditOps(s).length > 0) {
-    if (hasImage || IMAGE_NOUN_RE.test(s) || IMAGE_UNAMBIGUOUS_OP_RE.test(s)) {
+  if (hasImage || IMAGE_NOUN_RE.test(s) || IMAGE_UNAMBIGUOUS_OP_RE.test(s)) {
+    const textWithoutImageNames = s.includes('.') ? s.replace(IMAGE_FILENAME_RE, ' ') : s;
+    if (!NON_IMAGE_DOC_RE.test(textWithoutImageNames) && parseImageEditOps(s).length > 0) {
       return { studio: 'image', forceDirect };
     }
   }
@@ -259,10 +274,11 @@ export function parseStudioIntent(text, files = [], opts = {}) {
       CU_EXPLICIT_RE.test(s)
       || CU_LAYER_PENETRATE_RE.test(s)
       || CU_MULTI_STEP_RE.test(s)
-      || parseDesktopActionIntent(s, {
+      || matchDesktopActionPostGuards(s, {
         hasLayerTarget: Boolean(opts?.hasLayerTarget),
         hasFiles: kinds.length > 0,
         allowWithActiveDoc,
+        checkedOfficeAndProse: !explicitStudio,
       })
     )
   ) {

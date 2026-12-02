@@ -14,8 +14,12 @@ test('isIgnoredSystemOrTempPath filters lock/temp/system/archive paths while kee
   assert.equal(isIgnoredSystemOrTempPath('/home/user/Downloads/file.crdownload', { archiveRoot }), true);
   assert.equal(isIgnoredSystemOrTempPath('C:\\Users\\demo\\AppData\\Local\\Temp\\doc.docx', { archiveRoot }), true);
   assert.equal(isIgnoredSystemOrTempPath('C:\\Windows\\System32\\note.txt', { archiveRoot }), true);
+  assert.equal(isIgnoredSystemOrTempPath('/var/folders/ab/cdefgh12345/T/zhidian-tmp-skip-xyz/temp_note.txt', { archiveRoot }), true);
+  assert.equal(isIgnoredSystemOrTempPath('/private/var/folders/ab/cdefgh12345/T/draft.docx', { archiveRoot }), true);
+  assert.equal(isIgnoredSystemOrTempPath('/Users/demo/Library/Caches/com.example/tmp.txt', { archiveRoot }), true);
   assert.equal(isIgnoredSystemOrTempPath(`${archiveRoot}/合同协议/2026-11/已归档.docx`, { archiveRoot }), true);
   assert.equal(isIgnoredSystemOrTempPath('/home/user/Desktop/星辰季度汇报.pptx', { archiveRoot }), false);
+  assert.equal(isIgnoredSystemOrTempPath('/Users/demo/Desktop/星辰季度汇报.pptx', { archiveRoot }), false);
 });
 
 test('ActiveFileMonitor classifies running documents live, ignores temp/ignored apps, and debounces close via missThreshold', async (t) => {

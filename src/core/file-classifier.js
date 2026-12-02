@@ -116,9 +116,11 @@ export function isIgnoredSystemOrTempPath(filePath, { archiveRoot = '', ignoredP
     return true;
   }
 
-  // System / cache directories
+  // System / cache / OS temp directories (Windows, Linux, macOS)
   if (
     /(^|\/)(appdata|windows|program files|program files \(x86\)|programdata|\$recycle\.bin|system volume information|node_modules|\.git|\.cache|tmp|temp)(\/|$)/i.test(lower)
+    || /^(?:\/private)?\/var\/folders(\/|$)/.test(lower)
+    || /(^|\/)library\/caches(\/|$)/.test(lower)
   ) {
     return true;
   }

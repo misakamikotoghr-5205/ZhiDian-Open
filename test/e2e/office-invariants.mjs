@@ -129,8 +129,13 @@ try {
     for (const id of offers) {
       const before = snapshot();
       const results = [];
+      // `files.organize` intentionally moves selected files into subfolders when applied;
+      // in the shared-fixture sweep we verify its interactive preview mode (non-destructive),
+      // and separately verify its direct apply mode on an isolated copy below.
+      const isOrganize = id === 'files.organize';
+      const runOpts = isOrganize ? { param: 'preview' } : {};
       for (let round = 0; round < 2; round++) {
-        const r = await office.run(id, input);
+        const r = await office.run(id, input, runOpts);
         ran++;
         if (r.error) {
           refused++;
@@ -138,8 +143,14 @@ try {
           break;
         }
         const res = r.result;
-        if (!['file', 'folder', 'clipboard', 'info', 'ask'].includes(res?.kind)) problems.push(`${what} / ${id}: unknown result kind ${JSON.stringify(res).slice(0, 120)}`);
+        const allowedKinds = isOrganize
+          ? ['organize-plan']
+          : ['file', 'folder', 'clipboard', 'info', 'ask'];
+        if (!allowedKinds.includes(res?.kind)) problems.push(`${what} / ${id}: unknown result kind ${JSON.stringify(res).slice(0, 120)}`);
         if (res.kind !== 'ask' && !(typeof res.message === 'string' && res.message.trim())) problems.push(`${what} / ${id}: no message`);
+        if (res.kind === 'organize-plan' && !(Array.isArray(res.plan?.items) && res.plan.items.length > 0)) {
+          problems.push(`${what} / ${id}: empty organize plan`);
+        }
         if (res.kind === 'file' || res.kind === 'folder') {
           if (!fs.existsSync(res.path)) problems.push(`${what} / ${id}: says it wrote ${res.path}, which is not there`);
           else if (before.has(res.path)) problems.push(`${what} / ${id}: wrote over ${res.path}, which was already there`);
@@ -152,6 +163,40 @@ try {
       for (const [file, was] of before) {
         if (!after.has(file)) problems.push(`${what} / ${id}: ${path.basename(file)} disappeared`);
         else if (after.get(file) !== was) problems.push(`${what} / ${id}: ${path.basename(file)} was changed`);
+      }
+    }
+  }
+
+  // Dedicated isolated check for `files.organize` direct apply: preserves exact bytes and never overwrites existing files.
+  {
+    const isoDir = path.join(dir, 'organize-apply-check');
+    fs.mkdirSync(path.join(isoDir, '文档资料'), { recursive: true });
+    const isoDocx = path.join(isoDir, path.basename(F.docx));
+    const isoPng = path.join(isoDir, path.basename(F.png));
+    const collisionDest = path.join(isoDir, '文档资料', path.basename(F.docx));
+    fs.copyFileSync(F.docx, isoDocx);
+    fs.copyFileSync(F.png, isoPng);
+    fs.writeFileSync(collisionDest, 'EXISTING_FILE_MUST_SURVIVE');
+    const docxHash = hash(isoDocx);
+    const pngHash = hash(isoPng);
+    const collisionHash = hash(collisionDest);
+
+    const r = await office.run('files.organize', { files: [isoDocx, isoPng] });
+    ran++;
+    if (r.error) {
+      problems.push(`isolated organize apply / files.organize: unexpected error: ${r.error}`);
+    } else if (r.result?.kind !== 'organize-done') {
+      problems.push(`isolated organize apply / files.organize: unexpected result kind ${JSON.stringify(r.result).slice(0, 120)}`);
+    } else {
+      if (!looksLikeASentence(r.result.message || '')) problems.push('isolated organize apply / files.organize: message is not a sentence');
+      if (hash(collisionDest) !== collisionHash) problems.push('isolated organize apply / files.organize: overwrote existing colliding file');
+      const movedDocx = r.result.moved?.find((m) => m.name === path.basename(F.docx));
+      const movedPng = r.result.moved?.find((m) => m.name === path.basename(F.png));
+      if (!movedDocx || !fs.existsSync(movedDocx.to) || hash(movedDocx.to) !== docxHash) {
+        problems.push('isolated organize apply / files.organize: moved docx missing or corrupted');
+      }
+      if (!movedPng || !fs.existsSync(movedPng.to) || hash(movedPng.to) !== pngHash) {
+        problems.push('isolated organize apply / files.organize: moved png missing or corrupted');
       }
     }
   }

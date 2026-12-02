@@ -170,7 +170,7 @@ export function decodePngRgba(buf, { maxPixels = MAX_EXPORT_PIXELS } = {}) {
       bombErr.code = 'IMAGE_TOO_LARGE';
       throw bombErr;
     }
-    throw err;
+    throw new Error('PNG 图像数据损坏，无法解压');
   }
   if (inflated.length < expectedBytes) {
     throw new Error('PNG 图像数据不完整');
@@ -301,31 +301,38 @@ export async function decodeImageRgba(filePathOrBuffer, env = null, { maxPixels 
   // 3. Pure-Node @napi-rs/canvas fallback (JPEG / WebP / GIF / BMP / indexed PNG)
   const canvasMod = await loadCanvasModule();
   if (canvasMod && typeof canvasMod.loadImage === 'function' && typeof canvasMod.createCanvas === 'function') {
-    const img = await canvasMod.loadImage(buf);
-    const srcW = Number(img.width) || 0;
-    const srcH = Number(img.height) || 0;
-    if (srcW <= 0 || srcH <= 0) {
-      throw new Error(isPath ? `无法读取图片尺寸：${path.basename(filePathOrBuffer)}` : '无法读取图片尺寸');
+    let img = null;
+    try {
+      img = await canvasMod.loadImage(buf);
+    } catch {
+      img = null;
     }
-    if (srcW > MAX_DIMENSION || srcH > MAX_DIMENSION || srcW * srcH > maxPixels) {
-      throw makeTooLargeError(srcW, srcH, maxPixels);
+    if (img) {
+      const srcW = Number(img.width) || 0;
+      const srcH = Number(img.height) || 0;
+      if (srcW <= 0 || srcH <= 0) {
+        throw new Error(isPath ? `无法读取图片尺寸：${path.basename(filePathOrBuffer)}` : '无法读取图片尺寸');
+      }
+      if (srcW > MAX_DIMENSION || srcH > MAX_DIMENSION || srcW * srcH > maxPixels) {
+        throw makeTooLargeError(srcW, srcH, maxPixels);
+      }
+      let tw = srcW;
+      let th = srcH;
+      if (maxEdge > 0 && Math.max(srcW, srcH) > maxEdge) {
+        const ratio = maxEdge / Math.max(srcW, srcH);
+        tw = Math.max(1, Math.round(srcW * ratio));
+        th = Math.max(1, Math.round(srcH * ratio));
+      }
+      const canvas = canvasMod.createCanvas(tw, th);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, tw, th);
+      const imgData = ctx.getImageData(0, 0, tw, th);
+      return {
+        rgba: new Uint8Array(imgData.data.buffer, imgData.data.byteOffset, imgData.data.byteLength).slice(),
+        width: tw,
+        height: th,
+      };
     }
-    let tw = srcW;
-    let th = srcH;
-    if (maxEdge > 0 && Math.max(srcW, srcH) > maxEdge) {
-      const ratio = maxEdge / Math.max(srcW, srcH);
-      tw = Math.max(1, Math.round(srcW * ratio));
-      th = Math.max(1, Math.round(srcH * ratio));
-    }
-    const canvas = canvasMod.createCanvas(tw, th);
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, tw, th);
-    const imgData = ctx.getImageData(0, 0, tw, th);
-    return {
-      rgba: new Uint8Array(imgData.data.buffer, imgData.data.byteOffset, imgData.data.byteLength).slice(),
-      width: tw,
-      height: th,
-    };
   }
 
   // 4. Optional host decodeImage hook (e.g., packaged Chromium worker returning PNG Buffer)

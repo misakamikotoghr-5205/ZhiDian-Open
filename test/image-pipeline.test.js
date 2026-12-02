@@ -598,6 +598,12 @@ describe('Track 1: Iteration 2 Security, Robustness & Edge-Case Regressions', ()
     const truncated = validPng.subarray(0, idatPos + 20);
     assert.throws(() => decodePngRgba(truncated));
     await assert.rejects(() => decodeImageRgba(truncated, null));
+
+    const badMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    await assert.rejects(
+      () => decodeImageRgba(badMagic, null),
+      (err) => /[\u4e00-\u9fff]/.test(String(err?.message)) && !/Unsupported image type/i.test(String(err?.message)),
+    );
   });
 
   it('Item 6: rejects >40MP fallback upscale & pre-checks scale/resize/border BEFORE large allocation', async () => {

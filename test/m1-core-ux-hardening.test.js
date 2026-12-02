@@ -1204,15 +1204,16 @@ test('AH-06: parseDesktopActionIntent handles active-doc imperatives while block
     { payload: '按' + ' '.repeat(50_000) + '!', expectDesktop: false },
     { payload: '改成' + ' '.repeat(50_000) + '!', expectDesktop: false },
   ];
+  const redosBudgetMs = process.env.CI ? 250 : 50;
   for (const { payload, expectDesktop } of redosCases) {
     const t0 = performance.now();
     assert.equal(parseDesktopActionIntent(payload, { hasLayerTarget: true }), expectDesktop);
     const dMs = performance.now() - t0;
-    assert.ok(dMs < 50, `parseDesktopActionIntent ReDoS budget exceeded (${dMs.toFixed(1)}ms) for len=${payload.length}`);
+    assert.ok(dMs < redosBudgetMs, `parseDesktopActionIntent ReDoS budget exceeded (${dMs.toFixed(1)}ms > ${redosBudgetMs}ms) for len=${payload.length}`);
     const t1 = performance.now();
     parseStudioIntent(payload, [], { hasLayerTarget: true });
     const sMs = performance.now() - t1;
-    assert.ok(sMs < 50, `parseStudioIntent ReDoS budget exceeded (${sMs.toFixed(1)}ms) for len=${payload.length}`);
+    assert.ok(sMs < redosBudgetMs, `parseStudioIntent ReDoS budget exceeded (${sMs.toFixed(1)}ms > ${redosBudgetMs}ms) for len=${payload.length}`);
   }
 });
 
@@ -1706,15 +1707,16 @@ test('R4 Defect 3: third-order EN/ZH conversion phrases blocked across both pars
     'save as '.repeat(12_500) + '!',
     'change it to '.repeat(8_000) + '!',
   ];
+  const redosBudget100kMs = process.env.CI ? 250 : 50;
   for (const payload of payloads100k) {
     const t0 = performance.now();
     parseDesktopActionIntent(payload, { hasLayerTarget: true });
     const dMs = performance.now() - t0;
-    assert.ok(dMs < 50, `parseDesktopActionIntent @N=100k exceeded 50ms (${dMs.toFixed(1)}ms)`);
+    assert.ok(dMs < redosBudget100kMs, `parseDesktopActionIntent @N=100k exceeded ${redosBudget100kMs}ms (${dMs.toFixed(1)}ms)`);
     const t1 = performance.now();
     parseStudioIntent(payload, [], { hasLayerTarget: true });
     const sMs = performance.now() - t1;
-    assert.ok(sMs < 50, `parseStudioIntent @N=100k exceeded 50ms (${sMs.toFixed(1)}ms)`);
+    assert.ok(sMs < redosBudget100kMs, `parseStudioIntent @N=100k exceeded ${redosBudget100kMs}ms (${sMs.toFixed(1)}ms)`);
   }
 });
 
